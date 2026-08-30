@@ -7,13 +7,11 @@ namespace MMO.InstanceManager.Handlers;
 public sealed class InstanceConnectionHandler
 {
     private readonly SocketServer server;
-    private readonly SocketClient masterClient;
     private readonly InstanceRegistry registry;
 
-    public InstanceConnectionHandler(SocketServer server, SocketClient masterClient, InstanceRegistry registry)
+    public InstanceConnectionHandler(SocketServer server, InstanceRegistry registry)
     {
         this.server = server;
-        this.masterClient = masterClient;
         this.registry = registry;
     }
 
@@ -43,20 +41,18 @@ public sealed class InstanceConnectionHandler
         }
 
         Console.WriteLine($"[InstanceManager] Registered {instance!.InstanceType} instance '{instance.InstanceId}'.");
-        if (!await masterClient.SendAsync(instance.ToRegisterMessage()).ConfigureAwait(false))
-            Console.WriteLine($"[InstanceManager] Master offline; '{instance.InstanceId}' will sync after reconnect.");
     }
 
-    private async Task OnHeartbeatAsync(int connectionId, InstanceHeartbeatMessage message)
+    private Task OnHeartbeatAsync(int connectionId, InstanceHeartbeatMessage message)
     {
         if (!registry.UpdateHeartbeat(connectionId, message))
         {
             Console.Error.WriteLine($"[InstanceManager] Invalid heartbeat for connection {connectionId}; disconnecting.");
             server.Disconnect(connectionId);
-            return;
+            return Task.CompletedTask;
         }
 
-        await masterClient.SendAsync(message).ConfigureAwait(false);
+        return Task.CompletedTask;
     }
 
     private void OnDisconnected(int connectionId)
@@ -69,6 +65,5 @@ public sealed class InstanceConnectionHandler
         }
 
         Console.WriteLine($"[InstanceManager] Instance '{instance.InstanceId}' disconnected.");
-        _ = masterClient.SendAsync(new InstanceUnregisterMessage { InstanceId = instance.InstanceId });
     }
 }

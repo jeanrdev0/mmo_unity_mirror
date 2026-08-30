@@ -1,4 +1,3 @@
-using MMO.Core.Enums;
 using MMO.Core.Messages;
 using MMO.Core.Networking;
 using MMO.MasterServer.Registry;
@@ -29,9 +28,7 @@ public sealed class InstanceConnectionHandler
     private async Task OnRegisterAsync(int connectionId, InstanceRegisterMessage message)
     {
         ServiceConnection? service = services.GetByConnection(connectionId);
-        bool allowedSource = message.InstanceType == InstanceType.World
-            ? service is null
-            : service?.ServiceType == ServiceType.InstanceManager;
+        bool allowedSource = service is null;
         InstanceConnection? instance = null;
         bool registered = allowedSource && instances.TryRegister(connectionId, message, out instance);
 

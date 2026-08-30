@@ -18,8 +18,8 @@ await using SocketServer server = new(instancePort);
 await using SocketClient masterClient = new();
 InstanceRegistry registry = new();
 
-new InstanceConnectionHandler(server, masterClient, registry).Register();
-new MasterConnectionHandler(masterClient, serviceId, server, registry).Register();
+new InstanceConnectionHandler(server, registry).Register();
+new MasterConnectionHandler(masterClient, serviceId).Register();
 
 Console.WriteLine($"[InstanceManager] Starting instance server on port {instancePort}.");
 Task serverTask = server.StartAsync(shutdown.Token);
