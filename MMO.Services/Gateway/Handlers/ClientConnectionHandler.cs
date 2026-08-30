@@ -9,12 +9,18 @@ public sealed class ClientConnectionHandler
     private readonly SocketServer server;
     private readonly SocketClient masterClient;
     private readonly ClientRegistry registry;
+    private readonly MasterConnectionState masterState;
 
-    public ClientConnectionHandler(SocketServer server, SocketClient masterClient, ClientRegistry registry)
+    public ClientConnectionHandler(
+        SocketServer server,
+        SocketClient masterClient,
+        ClientRegistry registry,
+        MasterConnectionState masterState)
     {
         this.server = server;
         this.masterClient = masterClient;
         this.registry = registry;
+        this.masterState = masterState;
     }
 
     public void Register()
@@ -26,6 +32,13 @@ public sealed class ClientConnectionHandler
 
     private void OnConnected(int connectionId)
     {
+        if (!masterState.IsRegistered)
+        {
+            Console.WriteLine($"[Gateway] Rejected client connection {connectionId}: Master unavailable.");
+            server.Disconnect(connectionId);
+            return;
+        }
+
         if (!server.TryGetRemoteEndPoint(connectionId, out var endpoint) || endpoint is null ||
             !registry.TryAdd(connectionId, endpoint.Address))
         {

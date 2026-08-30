@@ -25,10 +25,11 @@ Console.CancelKeyPress += (_, eventArgs) =>
 await using SocketServer server = new(gatewayPort);
 await using SocketClient masterClient = new();
 ClientRegistry clientRegistry = new();
+MasterConnectionState masterState = new();
 
-new ClientConnectionHandler(server, masterClient, clientRegistry).Register();
 new GatewayRateLimiter(server, rateLimits).Register();
-new MasterConnectionHandler(masterClient, serviceId, server, clientRegistry).Register();
+new ClientConnectionHandler(server, masterClient, clientRegistry, masterState).Register();
+new MasterConnectionHandler(masterClient, serviceId, server, clientRegistry, masterState).Register();
 
 Console.WriteLine($"[Gateway] Starting client server on port {gatewayPort}.");
 Console.WriteLine(

@@ -28,24 +28,6 @@ public sealed class ClientRegistry
         }
     }
 
-    public void Synchronize(IEnumerable<int> connectionIds)
-    {
-        HashSet<int> current = [.. connectionIds.Where(id => id > 0)];
-        lock (syncRoot)
-        {
-            foreach (int connectionId in current)
-            {
-                byGatewayConnection.TryAdd(connectionId, new MasterClientConnection
-                {
-                    GatewayConnectionId = connectionId
-                });
-            }
-
-            foreach (int staleId in byGatewayConnection.Keys.Where(id => !current.Contains(id)).ToArray())
-                RemoveUnderLock(staleId);
-        }
-    }
-
     public void Clear()
     {
         lock (syncRoot)

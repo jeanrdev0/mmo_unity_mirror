@@ -26,7 +26,6 @@ public sealed class GatewayClientConnectionHandler
         server.Disconnected += OnServiceDisconnected;
         server.RegisterHandler<GatewayClientConnectedMessage>(OnClientConnectedAsync);
         server.RegisterHandler<GatewayClientDisconnectedMessage>(OnClientDisconnectedAsync);
-        server.RegisterHandler<GatewayClientSyncMessage>(OnClientSyncAsync);
         server.RegisterHandler<GatewayPacket>(OnGatewayPacketAsync);
     }
 
@@ -55,14 +54,6 @@ public sealed class GatewayClientConnectionHandler
         if (!IsGateway(senderConnectionId)) return Task.CompletedTask;
         if (clients.Remove(message.ConnectionId) is not null)
             Console.WriteLine($"[Master] Gateway client {message.ConnectionId} disconnected.");
-        return Task.CompletedTask;
-    }
-
-    private Task OnClientSyncAsync(int senderConnectionId, GatewayClientSyncMessage message)
-    {
-        if (!IsGateway(senderConnectionId)) return Task.CompletedTask;
-        clients.Synchronize(message.ConnectionIds);
-        Console.WriteLine($"[Master] Synchronized {message.ConnectionIds.Count} Gateway clients.");
         return Task.CompletedTask;
     }
 

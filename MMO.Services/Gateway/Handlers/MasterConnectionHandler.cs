@@ -11,25 +11,33 @@ public sealed class MasterConnectionHandler
     private readonly string serviceId;
     private readonly SocketServer server;
     private readonly ClientRegistry registry;
+    private readonly MasterConnectionState state;
 
-    public MasterConnectionHandler(SocketClient client, string serviceId, SocketServer server, ClientRegistry registry)
+    public MasterConnectionHandler(
+        SocketClient client,
+        string serviceId,
+        SocketServer server,
+        ClientRegistry registry,
+        MasterConnectionState state)
     {
         this.client = client;
         this.serviceId = serviceId;
         this.server = server;
         this.registry = registry;
+        this.state = state;
     }
 
     public void Register()
     {
         client.Connected += OnConnectedAsync;
-        client.Disconnected += () => Console.WriteLine("[Gateway] Disconnected from Master.");
+        client.Disconnected += OnDisconnected;
         client.RegisterHandler<ServiceRegisterResultMessage>(OnRegisterResultAsync);
         client.RegisterHandler<GatewayPacket>(OnGatewayPacketAsync);
     }
 
     private async Task OnConnectedAsync()
     {
+        state.MarkDisconnected();
         Console.WriteLine("[Gateway] Connected to Master. Registering service...");
         await client.SendAsync(new ServiceRegisterMessage
         {
@@ -38,15 +46,12 @@ public sealed class MasterConnectionHandler
         }).ConfigureAwait(false);
     }
 
-    private async Task OnRegisterResultAsync(ServiceRegisterResultMessage message)
+    private Task OnRegisterResultAsync(ServiceRegisterResultMessage message)
     {
         if (message.Success)
         {
+            state.MarkRegistered();
             Console.WriteLine($"[Gateway] Service '{serviceId}' registered successfully.");
-            await client.SendAsync(new GatewayClientSyncMessage
-            {
-                ConnectionIds = [.. registry.GetConnectionIds()]
-            }).ConfigureAwait(false);
         }
         else
         {
@@ -54,6 +59,16 @@ public sealed class MasterConnectionHandler
             client.Disconnect();
         }
 
+        return Task.CompletedTask;
+    }
+
+    private void OnDisconnected()
+    {
+        state.MarkDisconnected();
+        Console.WriteLine("[Gateway] Disconnected from Master; disconnecting all clients.");
+
+        foreach (int connectionId in server.GetConnectionIds())
+            server.Disconnect(connectionId);
     }
 
     private async Task OnGatewayPacketAsync(GatewayPacket message)

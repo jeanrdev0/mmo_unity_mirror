@@ -12,5 +12,4 @@ public sealed class ClientRegistry
 
     public bool Remove(int connectionId) => clients.TryRemove(connectionId, out _);
     public bool Contains(int connectionId) => clients.ContainsKey(connectionId);
-    public IReadOnlyCollection<int> GetConnectionIds() => [.. clients.Keys];
 }
