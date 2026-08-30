@@ -14,6 +14,8 @@ Console.CancelKeyPress += (_, eventArgs) =>
 await using SocketServer server = new(port);
 ServiceRegistry registry = new();
 new ServiceConnectionHandler(server, registry).Register();
+InstanceRegistry instanceRegistry = new();
+new InstanceConnectionHandler(server, registry, instanceRegistry).Register();
 
 Console.WriteLine($"[Master] Starting on port {port}.");
 await server.StartAsync(shutdown.Token);

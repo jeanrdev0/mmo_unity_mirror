@@ -1,5 +1,6 @@
 using MMO.Core.Networking;
 using MMO.InstanceManager.Handlers;
+using MMO.InstanceManager.Registry;
 
 string masterHost = Environment.GetEnvironmentVariable("MMO_MASTER_HOST") ?? "127.0.0.1";
 int masterPort = GetPort("MMO_MASTER_PORT", 7000);
@@ -15,9 +16,10 @@ Console.CancelKeyPress += (_, eventArgs) =>
 
 await using SocketServer server = new(instancePort);
 await using SocketClient masterClient = new();
+InstanceRegistry registry = new();
 
-new InstanceConnectionHandler(server).Register();
-new MasterConnectionHandler(masterClient, serviceId).Register();
+new InstanceConnectionHandler(server, masterClient, registry).Register();
+new MasterConnectionHandler(masterClient, serviceId, server, registry).Register();
 
 Console.WriteLine($"[InstanceManager] Starting instance server on port {instancePort}.");
 Task serverTask = server.StartAsync(shutdown.Token);

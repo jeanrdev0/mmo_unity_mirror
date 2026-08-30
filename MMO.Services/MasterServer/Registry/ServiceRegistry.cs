@@ -45,4 +45,10 @@ public sealed class ServiceRegistry
             return service;
         }
     }
+
+    public ServiceConnection? GetByConnection(int connectionId)
+    {
+        lock (syncRoot)
+            return byConnection.GetValueOrDefault(connectionId);
+    }
 }
