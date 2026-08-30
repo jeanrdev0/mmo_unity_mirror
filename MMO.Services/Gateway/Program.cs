@@ -1,5 +1,6 @@
 using MMO.Core.Networking;
 using MMO.Gateway.Handlers;
+using MMO.Gateway.Registry;
 using MMO.Gateway.Security;
 
 string masterHost = Environment.GetEnvironmentVariable("MMO_MASTER_HOST") ?? "127.0.0.1";
@@ -10,7 +11,7 @@ GatewayRateLimitOptions rateLimits = new()
 {
     MaxConnections = GetPositiveInt("MMO_GATEWAY_MAX_CONNECTIONS", 10_000),
     MaxConnectionsPerIp = GetPositiveInt("MMO_GATEWAY_MAX_CONNECTIONS_PER_IP", 10),
-    MaxPacketsPerSecond = GetPositiveInt("MMO_GATEWAY_PACKETS_PER_SECOND", 100),
+    MaxPacketsPerSecond = GetPositiveInt("MMO_GATEWAY_PACKETS_PER_SECOND", 10),
     MaxBytesPerSecond = GetPositiveInt("MMO_GATEWAY_BYTES_PER_SECOND", 256 * 1024)
 };
 using CancellationTokenSource shutdown = new();
@@ -23,10 +24,11 @@ Console.CancelKeyPress += (_, eventArgs) =>
 
 await using SocketServer server = new(gatewayPort);
 await using SocketClient masterClient = new();
+ClientRegistry clientRegistry = new();
 
-new ClientConnectionHandler(server).Register();
+new ClientConnectionHandler(server, masterClient, clientRegistry).Register();
 new GatewayRateLimiter(server, rateLimits).Register();
-new MasterConnectionHandler(masterClient, serviceId).Register();
+new MasterConnectionHandler(masterClient, serviceId, server, clientRegistry).Register();
 
 Console.WriteLine($"[Gateway] Starting client server on port {gatewayPort}.");
 Console.WriteLine(

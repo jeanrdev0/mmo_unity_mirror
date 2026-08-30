@@ -1,6 +1,7 @@
 using MMO.Core.Enums;
 using MMO.Core.Messages;
 using MMO.Core.Networking;
+using MMO.Gateway.Registry;
 
 namespace MMO.Gateway.Handlers;
 
@@ -8,11 +9,15 @@ public sealed class MasterConnectionHandler
 {
     private readonly SocketClient client;
     private readonly string serviceId;
+    private readonly SocketServer server;
+    private readonly ClientRegistry registry;
 
-    public MasterConnectionHandler(SocketClient client, string serviceId)
+    public MasterConnectionHandler(SocketClient client, string serviceId, SocketServer server, ClientRegistry registry)
     {
         this.client = client;
         this.serviceId = serviceId;
+        this.server = server;
+        this.registry = registry;
     }
 
     public void Register()
@@ -20,6 +25,7 @@ public sealed class MasterConnectionHandler
         client.Connected += OnConnectedAsync;
         client.Disconnected += () => Console.WriteLine("[Gateway] Disconnected from Master.");
         client.RegisterHandler<ServiceRegisterResultMessage>(OnRegisterResultAsync);
+        client.RegisterHandler<GatewayPacket>(OnGatewayPacketAsync);
     }
 
     private async Task OnConnectedAsync()
@@ -32,16 +38,27 @@ public sealed class MasterConnectionHandler
         }).ConfigureAwait(false);
     }
 
-    private Task OnRegisterResultAsync(ServiceRegisterResultMessage message)
+    private async Task OnRegisterResultAsync(ServiceRegisterResultMessage message)
     {
         if (message.Success)
+        {
             Console.WriteLine($"[Gateway] Service '{serviceId}' registered successfully.");
+            await client.SendAsync(new GatewayClientSyncMessage
+            {
+                ConnectionIds = [.. registry.GetConnectionIds()]
+            }).ConfigureAwait(false);
+        }
         else
         {
             Console.Error.WriteLine($"[Gateway] Registration rejected: {message.Error}");
             client.Disconnect();
         }
 
-        return Task.CompletedTask;
+    }
+
+    private async Task OnGatewayPacketAsync(GatewayPacket message)
+    {
+        if (!registry.Contains(message.ConnectionId)) return;
+        await server.SendPacketAsync(message.ConnectionId, message.Packet).ConfigureAwait(false);
     }
 }
