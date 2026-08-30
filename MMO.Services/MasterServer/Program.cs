@@ -1,1 +1,25 @@
-﻿Console.WriteLine("Hello, World!");
+using MMO.Core.Networking;
+using MMO.MasterServer.Handlers;
+using MMO.MasterServer.Registry;
+
+int port = GetPort("MMO_MASTER_PORT", 7000);
+using CancellationTokenSource shutdown = new();
+
+Console.CancelKeyPress += (_, eventArgs) =>
+{
+    eventArgs.Cancel = true;
+    shutdown.Cancel();
+};
+
+await using SocketServer server = new(port);
+ServiceRegistry registry = new();
+new ServiceConnectionHandler(server, registry).Register();
+
+Console.WriteLine($"[Master] Starting on port {port}.");
+await server.StartAsync(shutdown.Token);
+
+static int GetPort(string variable, int defaultPort)
+{
+    string? value = Environment.GetEnvironmentVariable(variable);
+    return int.TryParse(value, out int port) && port is > 0 and <= ushort.MaxValue ? port : defaultPort;
+}

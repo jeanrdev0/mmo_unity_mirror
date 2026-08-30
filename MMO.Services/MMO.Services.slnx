@@ -1,1 +1,6 @@
-<Solution />
+<Solution>
+  <Project Path="Core/Core.csproj" />
+  <Project Path="Gateway/Gateway.csproj" />
+  <Project Path="InstanceManager/InstanceManager.csproj" />
+  <Project Path="MasterServer/MasterServer.csproj" />
+</Solution>
