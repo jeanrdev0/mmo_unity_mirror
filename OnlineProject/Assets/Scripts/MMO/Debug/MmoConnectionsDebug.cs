@@ -34,11 +34,17 @@ namespace MMO.Unity.Debugging
         [SerializeField] private int dynamicMaxPlayers = 5;
 
         private readonly ConcurrentQueue<string> pendingLogs = new ConcurrentQueue<string>();
+        private readonly ConcurrentQueue<LoginResultMessage> pendingLoginResults =
+            new ConcurrentQueue<LoginResultMessage>();
         private CancellationTokenSource shutdown;
         private GatewayConnection gateway;
         private WorldMasterConnection world;
         private DynamicInstanceConnection dynamicInstance;
         private string activeConnection = "None";
+        private string username = "admin";
+        private string password = "admin";
+        private string loginStatus = "Not authenticated";
+        private bool loginPending;
 
         private void Start()
         {
@@ -47,7 +53,7 @@ namespace MMO.Unity.Debugging
 
         private void OnGUI()
         {
-            GUILayout.BeginArea(new Rect(16, 16, 280, 210), GUI.skin.box);
+            GUILayout.BeginArea(new Rect(16, 16, 300, 350), GUI.skin.box);
             GUILayout.Label("MMO Connection Debug");
             GUILayout.Label($"Active: {activeConnection}");
 
@@ -59,6 +65,26 @@ namespace MMO.Unity.Debugging
             GUI.enabled = activeConnection != "None";
             if (GUILayout.Button("Disconnect")) DisconnectCurrent();
             GUI.enabled = true;
+
+            if (activeConnection == "Client → Gateway" && gateway != null)
+            {
+                GUILayout.Space(12);
+                GUILayout.Label(gateway.IsConnected ? "Gateway connected" : "Connecting to Gateway...");
+
+                if (gateway.IsConnected)
+                {
+                    GUILayout.Label("Username");
+                    username = GUILayout.TextField(username, 32);
+                    GUILayout.Label("Password");
+                    password = GUILayout.PasswordField(password, '*', 32);
+
+                    GUI.enabled = !loginPending && !string.IsNullOrWhiteSpace(username) && !string.IsNullOrEmpty(password);
+                    if (GUILayout.Button(loginPending ? "Logging in..." : "Login")) SubmitLogin();
+                    GUI.enabled = true;
+                    GUILayout.Label(loginStatus);
+                }
+            }
+
             GUILayout.EndArea();
         }
 
@@ -66,6 +92,7 @@ namespace MMO.Unity.Debugging
         {
             activeConnection = "Client → Gateway";
             gateway = new GatewayConnection(PostLog);
+            gateway.LoginResult += result => pendingLoginResults.Enqueue(result);
             Observe(gateway.StartAsync(gatewayHost, gatewayPort, shutdown.Token), "Gateway");
         }
 
@@ -107,6 +134,8 @@ namespace MMO.Unity.Debugging
         {
             StopConnections(true);
             activeConnection = "None";
+            loginPending = false;
+            loginStatus = "Not authenticated";
             PostLog("[Unity/Debug] Disconnected current role.");
         }
 
@@ -127,6 +156,40 @@ namespace MMO.Unity.Debugging
         {
             while (pendingLogs.TryDequeue(out string message))
                 UnityEngine.Debug.Log(message, this);
+
+            while (pendingLoginResults.TryDequeue(out LoginResultMessage result))
+            {
+                loginPending = false;
+                loginStatus = result.Success
+                    ? $"Login successful. AccountId: {result.AccountId}"
+                    : $"Login failed: {result.Error}";
+                UnityEngine.Debug.Log($"[Unity/Login] {loginStatus}", this);
+            }
+        }
+
+        private async void SubmitLogin()
+        {
+            loginPending = true;
+            loginStatus = "Authenticating...";
+
+            try
+            {
+                bool sent = await gateway.LoginAsync(username, password, shutdown.Token);
+                if (!sent)
+                {
+                    loginPending = false;
+                    loginStatus = "Could not send login request.";
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                loginPending = false;
+            }
+            catch (Exception exception)
+            {
+                loginPending = false;
+                loginStatus = $"Login error: {exception.Message}";
+            }
         }
 
         private async void Observe(Task task, string connectionName)
