@@ -13,13 +13,20 @@ namespace MMO.Unity.Connections.Gateway
 
         public bool IsConnected => client.IsConnected;
         public event Action<LoginResultMessage> LoginResult;
+        public event Action<CharacterListResultMessage> CharacterListResult;
+        public event Action<CharacterCreateResultMessage> CharacterCreateResult;
+        public event Action<CharacterSelectResultMessage> CharacterSelectResult;
+        public event Action Disconnected;
 
         public GatewayConnection(Action<string> log)
         {
             this.log = log;
             client.Connected += OnConnectedAsync;
-            client.Disconnected += () => log?.Invoke("[Unity/Gateway] Disconnected.");
+            client.Disconnected += OnDisconnected;
             client.RegisterHandler<LoginResultMessage>(OnLoginResultAsync);
+            client.RegisterHandler<CharacterListResultMessage>(OnCharacterListResultAsync);
+            client.RegisterHandler<CharacterCreateResultMessage>(OnCharacterCreateResultAsync);
+            client.RegisterHandler<CharacterSelectResultMessage>(OnCharacterSelectResultAsync);
         }
 
         public Task StartAsync(string host, int port, CancellationToken cancellationToken)
@@ -42,6 +49,21 @@ namespace MMO.Unity.Connections.Gateway
             }, Guid.NewGuid().ToString("N"), cancellationToken);
         }
 
+        public Task<bool> RequestCharactersAsync(CancellationToken cancellationToken)
+        {
+            return client.SendAsync(new CharacterListRequestMessage(), Guid.NewGuid().ToString("N"), cancellationToken);
+        }
+
+        public Task<bool> CreateCharacterAsync(string name, CancellationToken cancellationToken)
+        {
+            return client.SendAsync(new CharacterCreateRequestMessage { Name = name }, Guid.NewGuid().ToString("N"), cancellationToken);
+        }
+
+        public Task<bool> SelectCharacterAsync(long characterId, CancellationToken cancellationToken)
+        {
+            return client.SendAsync(new CharacterSelectRequestMessage { CharacterId = characterId }, Guid.NewGuid().ToString("N"), cancellationToken);
+        }
+
         private Task OnConnectedAsync()
         {
             log?.Invoke("[Unity/Gateway] Connected.");
@@ -52,6 +74,30 @@ namespace MMO.Unity.Connections.Gateway
         {
             LoginResult?.Invoke(result);
             return Task.CompletedTask;
+        }
+
+        private Task OnCharacterListResultAsync(CharacterListResultMessage result)
+        {
+            CharacterListResult?.Invoke(result);
+            return Task.CompletedTask;
+        }
+
+        private Task OnCharacterCreateResultAsync(CharacterCreateResultMessage result)
+        {
+            CharacterCreateResult?.Invoke(result);
+            return Task.CompletedTask;
+        }
+
+        private Task OnCharacterSelectResultAsync(CharacterSelectResultMessage result)
+        {
+            CharacterSelectResult?.Invoke(result);
+            return Task.CompletedTask;
+        }
+
+        private void OnDisconnected()
+        {
+            log?.Invoke("[Unity/Gateway] Disconnected.");
+            Disconnected?.Invoke();
         }
 
         public void Dispose() => client.Dispose();

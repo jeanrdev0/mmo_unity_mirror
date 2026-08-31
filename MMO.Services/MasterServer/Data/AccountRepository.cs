@@ -33,4 +33,51 @@ public sealed class AccountRepository(DbContextOptions<MmoDbContext> options)
             return null;
         }
     }
+
+    public async Task<List<Character>> GetCharactersAsync(long accountId)
+    {
+        await using MmoDbContext database = new(options);
+        return await database.Characters.AsNoTracking()
+            .Where(character => character.AccountId == accountId)
+            .OrderBy(character => character.Id)
+            .ToListAsync()
+            .ConfigureAwait(false);
+    }
+
+    public async Task<(Character? Character, bool NameTaken)> CreateCharacterAsync(long accountId, string name)
+    {
+        string trimmedName = name.Trim();
+        string normalizedName = trimmedName.ToUpperInvariant();
+
+        await using MmoDbContext database = new(options);
+        if (await database.Characters.AnyAsync(character => character.NameNormalized == normalizedName).ConfigureAwait(false))
+            return (null, true);
+
+        Character character = new()
+        {
+            AccountId = accountId,
+            Name = trimmedName,
+            NameNormalized = normalizedName,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        database.Characters.Add(character);
+        try
+        {
+            await database.SaveChangesAsync().ConfigureAwait(false);
+            return (character, false);
+        }
+        catch (DbUpdateException)
+        {
+            return (null, true);
+        }
+    }
+
+    public async Task<Character?> GetCharacterAsync(long accountId, long characterId)
+    {
+        await using MmoDbContext database = new(options);
+        return await database.Characters.AsNoTracking()
+            .SingleOrDefaultAsync(character => character.AccountId == accountId && character.Id == characterId)
+            .ConfigureAwait(false);
+    }
 }

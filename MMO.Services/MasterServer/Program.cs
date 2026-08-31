@@ -30,7 +30,9 @@ new InstanceConnectionHandler(server, registry, instanceRegistry).Register();
 ClientRegistry clientRegistry = new();
 GatewayClientConnectionHandler gatewayClients = new(server, registry, clientRegistry);
 gatewayClients.Register();
-new LoginHandler(gatewayClients, clientRegistry, new AccountRepository(databaseOptions)).Register();
+AccountRepository accounts = new(databaseOptions);
+new LoginHandler(gatewayClients, clientRegistry, accounts).Register();
+new CharacterHandler(gatewayClients, clientRegistry, accounts).Register();
 
 Console.WriteLine($"[Master] Starting on port {port}.");
 await server.StartAsync(shutdown.Token);
