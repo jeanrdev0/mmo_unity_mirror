@@ -112,7 +112,7 @@ public sealed class CharacterSelectDebugGUI : MonoBehaviour
     {
         waiting = false;
         status = result.Success
-            ? $"{result.Character.Name} selected. World connection is the next step."
+            ? $"{result.Character.Name} selected. Connecting to World..."
             : result.Error ?? "Selection failed.";
     }
 }

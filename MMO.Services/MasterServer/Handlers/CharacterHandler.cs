@@ -9,7 +9,9 @@ namespace MMO.MasterServer.Handlers;
 public sealed class CharacterHandler(
     GatewayClientConnectionHandler gateway,
     ClientRegistry clients,
-    AccountRepository accounts)
+    AccountRepository accounts,
+    InstanceRegistry instances,
+    GameTicketRegistry tickets)
 {
     public void Register() => gateway.PacketReceived += OnPacketReceivedAsync;
 
@@ -76,13 +78,26 @@ public sealed class CharacterHandler(
         CharacterSelectRequestMessage request = PacketSerializer.DeserializeMessage<CharacterSelectRequestMessage>(packet);
         Character? character = await accounts.GetCharacterAsync(accountId, request.CharacterId).ConfigureAwait(false);
         bool selected = character is not null && clients.TrySetCharacter(client.GatewayConnectionId, character.Id);
+        InstanceConnection? world = selected ? instances.GetAvailableWorld() : null;
+        string? ticket = world is null || character is null ? null : tickets.Issue(
+            client.GatewayConnectionId,
+            accountId,
+            character.Id,
+            character.Name,
+            world.InstanceId);
 
         await SendAsync(client, new CharacterSelectResultMessage
         {
-            Success = selected,
+            Success = selected && world is not null,
             Error = character is null ? "Character does not belong to this account."
-                : selected ? null : "Character is already connected.",
-            Character = selected ? ToMessage(character!) : null
+                : !selected ? "Character is already connected."
+                : world is null ? "World server is unavailable." : null,
+            Character = selected && world is not null ? ToMessage(character!) : null,
+            Ticket = ticket,
+            InstanceId = world?.InstanceId,
+            ServerHost = world?.Host,
+            ServerPort = world?.Port ?? 0,
+            SceneName = world is null ? null : "World"
         }, packet.RequestId).ConfigureAwait(false);
     }
 

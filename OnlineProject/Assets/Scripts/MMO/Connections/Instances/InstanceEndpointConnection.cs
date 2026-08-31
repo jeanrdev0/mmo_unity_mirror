@@ -41,6 +41,11 @@ namespace MMO.Unity.Connections.Instances
             await client.ConnectAsync(host, port, true, cancellationToken);
         }
 
+        public void RegisterHandler<T>(Func<T, Task> handler) => client.RegisterHandler(handler);
+
+        public Task<bool> SendAsync<T>(T message, CancellationToken cancellationToken) =>
+            client.SendAsync(message, cancellationToken);
+
         private async Task OnConnectedAsync()
         {
             Interlocked.Exchange(ref registered, 0);

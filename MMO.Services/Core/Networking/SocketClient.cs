@@ -209,6 +209,7 @@ public sealed class SocketClient : IAsyncDisposable
     {
         try
         {
+            await Task.Delay(ReconnectDelay, cancellationToken).ConfigureAwait(false);
             await ConnectLoopAsync(cancellationToken, retry: true).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

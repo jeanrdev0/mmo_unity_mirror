@@ -83,6 +83,11 @@ MonoBehaviour:
   timeInterpolationGui: 0
   gatewayHost: 127.0.0.1
   gatewayPort: 8000
+  masterHost: 127.0.0.1
+  masterPort: 7000
+  instanceId: world-1
+  advertisedHost: 127.0.0.1
+  mirrorPort: 7777
 --- !u!114 &6954233616035424622
 MonoBehaviour:
   m_ObjectHideFlags: 0

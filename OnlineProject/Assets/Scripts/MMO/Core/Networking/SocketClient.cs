@@ -214,6 +214,7 @@ namespace MMO.Unity.Core.Networking
         {
             try
             {
+                await Task.Delay(ReconnectDelay, cancellationToken);
                 await ConnectLoopAsync(cancellationToken, true);
             }
             catch (OperationCanceledException)

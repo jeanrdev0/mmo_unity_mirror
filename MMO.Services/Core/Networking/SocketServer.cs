@@ -189,7 +189,7 @@ public sealed class SocketServer : IAsyncDisposable
         }
         catch (Exception exception) when (exception is IOException or SocketException or ObjectDisposedException)
         {
-            if (!cancellationToken.IsCancellationRequested)
+            if (!cancellationToken.IsCancellationRequested && connections.ContainsKey(connection.ConnectionId))
                 Console.Error.WriteLine($"[SocketServer] Connection {connection.ConnectionId} closed: {exception.Message}");
         }
         catch (Exception exception)

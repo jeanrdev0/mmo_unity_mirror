@@ -42,5 +42,10 @@ namespace MMO.Unity.Core.Protocol
         [JsonProperty("success")] public bool Success;
         [JsonProperty("error")] public string Error;
         [JsonProperty("character")] public CharacterInfoMessage Character;
+        [JsonProperty("ticket")] public string Ticket;
+        [JsonProperty("instanceId")] public string InstanceId;
+        [JsonProperty("serverHost")] public string ServerHost;
+        [JsonProperty("serverPort")] public int ServerPort;
+        [JsonProperty("sceneName")] public string SceneName;
     }
 }

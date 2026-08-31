@@ -70,3 +70,27 @@ Set-Location MMO.Services
 dotnet tool restore
 dotnet tool run dotnet-ef migrations add NomeDaMigration --project MasterServer/MasterServer.csproj --startup-project MasterServer/MasterServer.csproj --output-dir Data/Migrations
 ```
+
+## Executar o World
+
+Inicie Master e Gateway normalmente. Execute uma build do Unity em modo World:
+
+```powershell
+.\OnlineProject\StartWorldServer.bat
+```
+
+O processo inicia o Mirror Server na cena `World`, registra o endpoint no Master
+e valida os tickets de entrada emitidos após a seleção de personagem. Para um
+cliente local, basta iniciar outra build sem `-mode world`.
+
+O script usa `127.0.0.1:7000` para o Master e `127.0.0.1:7777` para o World.
+Os valores podem ser alterados antes da execução:
+
+```powershell
+$env:MMO_MASTER_HOST = "127.0.0.1"
+$env:MMO_MASTER_PORT = "7000"
+$env:MMO_WORLD_INSTANCE_ID = "world-1"
+$env:MMO_WORLD_ADVERTISED_HOST = "127.0.0.1"
+$env:MMO_WORLD_PORT = "7777"
+.\OnlineProject\StartWorldServer.bat
+```

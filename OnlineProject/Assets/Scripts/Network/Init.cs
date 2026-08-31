@@ -19,6 +19,12 @@ public class Init : MonoBehaviour
             manager = Instantiate(networkManagerPrefab);
         }
 
+        if (manager.StartupMode == MMO_NetworkManager.RuntimeMode.World)
+        {
+            _ = manager.StartWorldAsync();
+            yield break;
+        }
+
         _ = manager.ConnectGatewayAsync();
         while (!manager.IsGatewayConnected) yield return null;
         SceneManager.LoadScene("Login");

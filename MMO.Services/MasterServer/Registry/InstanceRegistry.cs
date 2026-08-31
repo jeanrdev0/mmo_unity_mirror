@@ -1,3 +1,4 @@
+using MMO.Core.Enums;
 using MMO.Core.Messages;
 
 namespace MMO.MasterServer.Registry;
@@ -81,6 +82,25 @@ public sealed class InstanceRegistry
             foreach (InstanceConnection instance in removed)
                 byInstanceId.Remove(instance.InstanceId);
             return removed;
+        }
+    }
+
+    public InstanceConnection? GetByOwner(int ownerConnectionId)
+    {
+        lock (syncRoot)
+            return byInstanceId.Values.FirstOrDefault(instance => instance.OwnerConnectionId == ownerConnectionId);
+    }
+
+    public InstanceConnection? GetAvailableWorld()
+    {
+        lock (syncRoot)
+        {
+            return byInstanceId.Values
+                .Where(instance => instance.InstanceType == InstanceType.World &&
+                                   instance.State == InstanceState.Ready &&
+                                   instance.Players < instance.MaxPlayers)
+                .OrderBy(instance => instance.Players)
+                .FirstOrDefault();
         }
     }
 

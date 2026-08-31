@@ -35,9 +35,9 @@ namespace MMO.Unity.Connections.InstanceManager
             };
 
             masterConnection = new InstanceEndpointConnection(
-                "Instance→Master", CreateRegistration(), playerCount, state, log);
+                "Instance->Master", CreateRegistration(), playerCount, state, log);
             managerConnection = new InstanceEndpointConnection(
-                "Instance→InstanceManager", CreateRegistration(), playerCount, state, log);
+                "Instance->InstanceManager", CreateRegistration(), playerCount, state, log);
         }
 
         public Task StartAsync(
