@@ -1845,7 +1845,6 @@ MonoBehaviour:
   flightSpeed: 9
   flightVerticalSpeed: 6
   flightAcceleration: 30
-  inputSendRate: 30
   serverInputTimeout: 0.5
   minimumServerInputInterval: 0.015
   minimumJumpRequestInterval: 0.1

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="CharacterSelectTemplate.uss" />
+    <ui:VisualElement name="character-select-root" class="screen-root">
+        <ui:Label text="Character Select" class="screen-title" />
+
+        <ui:VisualElement class="screen-body">
+            <ui:VisualElement name="character-preview" class="preview-area" />
+
+            <ui:VisualElement class="character-panel">
+                <ui:Label text="Characters" class="panel-title" />
+                <ui:ScrollView name="character-list" class="character-list" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Auto" />
+                <ui:Label name="empty-state" text="No characters found." class="empty-state" />
+                <ui:Button name="create-character-button" text="CREATE CHARACTER" class="secondary-button" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement class="bottom-actions">
+            <ui:Label name="character-status" class="status-label" />
+            <ui:Button name="start-button" text="PLAY" class="primary-button" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

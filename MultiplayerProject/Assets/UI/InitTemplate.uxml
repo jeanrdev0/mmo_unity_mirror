@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="InitTemplate.uss" />
+    <ui:VisualElement name="init-root" class="init-root">
+        <ui:VisualElement name="loading-container" class="loading-container">
+            <ui:Label text="Loading" class="loading-text" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="error-container" class="error-container">
+            <ui:Label name="error-message" class="error-message" />
+            <ui:Button name="close-button" text="OK" class="close-button" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

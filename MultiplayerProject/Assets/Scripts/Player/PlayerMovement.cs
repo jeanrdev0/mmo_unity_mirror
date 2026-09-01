@@ -11,6 +11,8 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(CharacterController))]
 public sealed class PlayerMovement : Movement
 {
+    private const float InputSendRate = 30f;
+
     [Header("Input Actions")]
     [SerializeField] InputActionAsset inputActions = null;
     [SerializeField] string moveActionName = "Player/Move";
@@ -56,7 +58,6 @@ public sealed class PlayerMovement : Movement
     [SerializeField, Min(0f)] float flightAcceleration = 30f;
 
     [Header("Input Network")]
-    [SerializeField, Range(5f, 60f)] float inputSendRate = 30f;
     [SerializeField, Min(0.1f)] float serverInputTimeout = 0.5f;
     [SerializeField, Range(0.01f, 0.2f)] float minimumServerInputInterval = 0.015f;
     [SerializeField, Min(0.05f)] float minimumJumpRequestInterval = 0.1f;
@@ -350,7 +351,7 @@ public sealed class PlayerMovement : Movement
         if (now < nextInputSendTime)
             return;
 
-        nextInputSendTime = now + 1d / inputSendRate;
+        nextInputSendTime = now + 1d / InputSendRate;
         CmdSubmitInput(localDesiredDirection, localFacingDirection, localJumpHeld, localDescendHeld, ++localInputSequence);
     }
 
@@ -1080,7 +1081,6 @@ public sealed class PlayerMovement : Movement
         flightSpeed = Mathf.Max(0f, flightSpeed);
         flightVerticalSpeed = Mathf.Max(0f, flightVerticalSpeed);
         flightAcceleration = Mathf.Max(0f, flightAcceleration);
-        inputSendRate = Mathf.Clamp(inputSendRate, 5f, 60f);
         serverInputTimeout = Mathf.Max(0.1f, serverInputTimeout);
         minimumServerInputInterval = Mathf.Clamp(minimumServerInputInterval, 0.01f, 0.2f);
         minimumJumpRequestInterval = Mathf.Max(0.05f, minimumJumpRequestInterval);

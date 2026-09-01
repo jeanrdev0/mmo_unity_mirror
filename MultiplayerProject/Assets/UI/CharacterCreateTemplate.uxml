@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="CharacterCreateTemplate.uss" />
+    <ui:VisualElement name="character-create-root" class="screen-root">
+        <ui:Label text="Create Character" class="screen-title" />
+
+        <ui:VisualElement class="screen-body">
+            <ui:VisualElement name="character-preview" class="preview-area" />
+
+            <ui:VisualElement class="options-panel">
+                <ui:Label text="Character" class="panel-title" />
+                <ui:VisualElement name="preset-options" class="preset-area">
+                    <ui:Label text="Presets will be added here." class="placeholder-text" />
+                </ui:VisualElement>
+
+                <ui:VisualElement class="form-fields">
+                    <ui:Label text="Name" class="field-label" />
+                    <ui:TextField name="character-name-field" class="name-input" max-length="16" />
+                    <ui:Label text="3 to 16 letters or numbers." class="field-hint" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement class="bottom-actions">
+            <ui:Label name="create-status" class="status-label" />
+            <ui:VisualElement class="button-row">
+                <ui:Button name="back-button" text="BACK" class="secondary-button" />
+                <ui:Button name="create-button" text="CREATE" class="primary-button" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

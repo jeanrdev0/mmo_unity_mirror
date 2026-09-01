@@ -13,6 +13,9 @@ using UnityEngine.SceneManagement;
 
 public class MMO_NetworkManager : NetworkManager
 {
+    private const int NetworkSendRate = 30;
+    private const int ClientTargetFrameRate = 60;
+
     public enum RuntimeMode { Client, World }
 
     [Header("Gateway")]
@@ -49,10 +52,12 @@ public class MMO_NetworkManager : NetworkManager
 
     public override void Awake()
     {
+        sendRate = NetworkSendRate;
         base.Awake();
         if (NetworkManager.singleton != this) return;
 
         ReadCommandLineArguments();
+        ConfigureRuntimeFrameRate();
         lifetimeCancellation = new CancellationTokenSource();
         if (StartupMode == RuntimeMode.World) return;
 
@@ -63,6 +68,24 @@ public class MMO_NetworkManager : NetworkManager
         gateway.CharacterSelectResult += result => Enqueue(() => HandleCharacterSelectResult(result));
         gateway.StatusReceived += status => Enqueue(() => HandleGatewayStatus(status));
         gateway.Disconnected += () => Enqueue(HandleGatewayDisconnected);
+    }
+
+    public override void OnValidate()
+    {
+        sendRate = NetworkSendRate;
+        base.OnValidate();
+    }
+
+    private void ConfigureRuntimeFrameRate()
+    {
+        if (StartupMode == RuntimeMode.Client)
+        {
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = ClientTargetFrameRate;
+            return;
+        }
+
+        Application.targetFrameRate = NetworkSendRate;
     }
 
     public override void Update()

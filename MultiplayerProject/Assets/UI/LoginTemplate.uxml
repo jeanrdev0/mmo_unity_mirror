@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="LoginTemplate.uss" />
+    <ui:VisualElement name="login-root" class="login-root">
+        <ui:VisualElement class="login-panel">
+            <ui:Label text="Login" class="login-title" />
+            <ui:Label text="Enter your account information" class="login-subtitle" />
+
+            <ui:VisualElement class="form-fields">
+                <ui:Label text="Username" class="field-label" />
+                <ui:TextField name="username-field" class="login-input" max-length="32" />
+                <ui:Label text="Password" class="field-label password-label" />
+                <ui:TextField name="password-field" class="login-input" max-length="64" is-password-field="true" />
+            </ui:VisualElement>
+
+            <ui:Label name="login-status" class="status-label" />
+            <ui:Button name="login-button" text="LOGIN" class="login-button" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>
