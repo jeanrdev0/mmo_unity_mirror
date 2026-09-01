@@ -66,9 +66,20 @@ public sealed class MasterConnectionHandler
     {
         state.MarkDisconnected();
         Console.WriteLine("[Gateway] Disconnected from Master; disconnecting all clients.");
+        _ = DisconnectClientsAsync();
+    }
 
+    private async Task DisconnectClientsAsync()
+    {
         foreach (int connectionId in server.GetConnectionIds())
+        {
+            await server.SendAsync(connectionId, new GatewayStatusMessage
+            {
+                Ready = false,
+                Message = "Server connection was lost. Please restart the game and try again."
+            }).ConfigureAwait(false);
             server.Disconnect(connectionId);
+        }
     }
 
     private async Task OnGatewayPacketAsync(GatewayPacket message)

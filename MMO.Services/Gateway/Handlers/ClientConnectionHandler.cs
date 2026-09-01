@@ -35,7 +35,7 @@ public sealed class ClientConnectionHandler
         if (!masterState.IsRegistered)
         {
             Console.WriteLine($"[Gateway] Rejected client connection {connectionId}: Master unavailable.");
-            server.Disconnect(connectionId);
+            _ = RejectUnavailableAsync(connectionId);
             return;
         }
 
@@ -48,7 +48,22 @@ public sealed class ClientConnectionHandler
         }
 
         Console.WriteLine($"[Gateway] Client connection {connectionId} opened.");
+        _ = server.SendAsync(connectionId, new GatewayStatusMessage
+        {
+            Ready = true,
+            Message = "Server ready."
+        });
         _ = NotifyMasterAsync(new GatewayClientConnectedMessage { ConnectionId = connectionId });
+    }
+
+    private async Task RejectUnavailableAsync(int connectionId)
+    {
+        await server.SendAsync(connectionId, new GatewayStatusMessage
+        {
+            Ready = false,
+            Message = "Server temporarily unavailable. Please restart the game and try again."
+        }).ConfigureAwait(false);
+        server.Disconnect(connectionId);
     }
 
     private void OnDisconnected(int connectionId)

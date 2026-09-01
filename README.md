@@ -76,7 +76,7 @@ dotnet tool run dotnet-ef migrations add NomeDaMigration --project MasterServer/
 Inicie Master e Gateway normalmente. Execute uma build do Unity em modo World:
 
 ```powershell
-.\OnlineProject\StartWorldServer.bat
+.\MultiplayerProject\StartWorldServer.bat
 ```
 
 O processo inicia o Mirror Server na cena `World`, registra o endpoint no Master
@@ -92,5 +92,5 @@ $env:MMO_MASTER_PORT = "7000"
 $env:MMO_WORLD_INSTANCE_ID = "world-1"
 $env:MMO_WORLD_ADVERTISED_HOST = "127.0.0.1"
 $env:MMO_WORLD_PORT = "7777"
-.\OnlineProject\StartWorldServer.bat
+.\MultiplayerProject\StartWorldServer.bat
 ```
