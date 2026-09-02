@@ -15,6 +15,7 @@ namespace MMO.Unity.Connections.Gateway
         public event Action<LoginResultMessage> LoginResult;
         public event Action<CharacterListResultMessage> CharacterListResult;
         public event Action<CharacterCreateResultMessage> CharacterCreateResult;
+        public event Action<CharacterDeleteResultMessage> CharacterDeleteResult;
         public event Action<CharacterSelectResultMessage> CharacterSelectResult;
         public event Action<GatewayStatusMessage> StatusReceived;
         public event Action Disconnected;
@@ -27,6 +28,7 @@ namespace MMO.Unity.Connections.Gateway
             client.RegisterHandler<LoginResultMessage>(OnLoginResultAsync);
             client.RegisterHandler<CharacterListResultMessage>(OnCharacterListResultAsync);
             client.RegisterHandler<CharacterCreateResultMessage>(OnCharacterCreateResultAsync);
+            client.RegisterHandler<CharacterDeleteResultMessage>(OnCharacterDeleteResultAsync);
             client.RegisterHandler<CharacterSelectResultMessage>(OnCharacterSelectResultAsync);
             client.RegisterHandler<GatewayStatusMessage>(OnStatusReceivedAsync);
         }
@@ -66,6 +68,18 @@ namespace MMO.Unity.Connections.Gateway
             return client.SendAsync(new CharacterSelectRequestMessage { CharacterId = characterId }, Guid.NewGuid().ToString("N"), cancellationToken);
         }
 
+        public Task<bool> DeleteCharacterAsync(
+            long characterId,
+            string confirmationName,
+            CancellationToken cancellationToken)
+        {
+            return client.SendAsync(new CharacterDeleteRequestMessage
+            {
+                CharacterId = characterId,
+                Name = confirmationName
+            }, Guid.NewGuid().ToString("N"), cancellationToken);
+        }
+
         private Task OnConnectedAsync()
         {
             log?.Invoke("[Unity/Gateway] Connected.");
@@ -87,6 +101,12 @@ namespace MMO.Unity.Connections.Gateway
         private Task OnCharacterCreateResultAsync(CharacterCreateResultMessage result)
         {
             CharacterCreateResult?.Invoke(result);
+            return Task.CompletedTask;
+        }
+
+        private Task OnCharacterDeleteResultAsync(CharacterDeleteResultMessage result)
+        {
+            CharacterDeleteResult?.Invoke(result);
             return Task.CompletedTask;
         }
 

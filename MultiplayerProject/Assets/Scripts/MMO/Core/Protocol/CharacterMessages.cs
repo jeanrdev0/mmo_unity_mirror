@@ -41,6 +41,21 @@ namespace MMO.Unity.Core.Protocol
     }
 
     [Serializable]
+    public sealed class CharacterDeleteRequestMessage
+    {
+        [JsonProperty("characterId")] public long CharacterId;
+        [JsonProperty("name")] public string Name;
+    }
+
+    [Serializable]
+    public sealed class CharacterDeleteResultMessage
+    {
+        [JsonProperty("success")] public bool Success;
+        [JsonProperty("error")] public string Error;
+        [JsonProperty("characterId")] public long CharacterId;
+    }
+
+    [Serializable]
     public sealed class CharacterSelectRequestMessage { [JsonProperty("characterId")] public long CharacterId; }
 
     [Serializable]

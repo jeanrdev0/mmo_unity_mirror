@@ -7,5 +7,6 @@ public sealed class Character
     public required string Name { get; set; }
     public required string NameNormalized { get; set; }
     public DateTime CreatedAt { get; set; }
+    public DateTime? DeletedAt { get; set; }
     public Account Account { get; set; } = null!;
 }

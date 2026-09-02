@@ -62,6 +62,7 @@ public class MMO_NetworkManager : NetworkManager
     public event Action<LoginResultMessage> LoginResult;
     public event Action<CharacterListResultMessage> CharacterListResult;
     public event Action<CharacterCreateResultMessage> CharacterCreateResult;
+    public event Action<CharacterDeleteResultMessage> CharacterDeleteResult;
     public event Action<CharacterSelectResultMessage> CharacterSelectResult;
 
     public override void Awake()
@@ -81,6 +82,7 @@ public class MMO_NetworkManager : NetworkManager
         gateway.LoginResult += result => Enqueue(() => HandleLoginResult(result));
         gateway.CharacterListResult += result => Enqueue(() => CharacterListResult?.Invoke(result));
         gateway.CharacterCreateResult += result => Enqueue(() => CharacterCreateResult?.Invoke(result));
+        gateway.CharacterDeleteResult += result => Enqueue(() => CharacterDeleteResult?.Invoke(result));
         gateway.CharacterSelectResult += result => Enqueue(() => HandleCharacterSelectResult(result));
         gateway.StatusReceived += status => Enqueue(() => HandleGatewayStatus(status));
         gateway.Disconnected += () => Enqueue(HandleGatewayDisconnected);
@@ -346,6 +348,9 @@ public class MMO_NetworkManager : NetworkManager
 
     public Task<bool> SelectCharacterAsync(long characterId) =>
         gateway.SelectCharacterAsync(characterId, lifetimeCancellation.Token);
+
+    public Task<bool> DeleteCharacterAsync(long characterId, string confirmationName) =>
+        gateway.DeleteCharacterAsync(characterId, confirmationName, lifetimeCancellation.Token);
 
     private void HandleLoginResult(LoginResultMessage result)
     {

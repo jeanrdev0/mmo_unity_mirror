@@ -17,7 +17,23 @@
 
         <ui:VisualElement class="bottom-actions">
             <ui:Label name="character-status" class="status-label" />
-            <ui:Button name="start-button" text="PLAY" class="primary-button" />
+            <ui:VisualElement class="bottom-action-buttons">
+                <ui:Button name="delete-character-button" text="DELETE" class="delete-button" />
+                <ui:Button name="start-button" text="PLAY" class="primary-button" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement name="delete-modal" class="modal-backdrop">
+            <ui:VisualElement class="delete-modal-panel">
+                <ui:Label text="Delete Character" class="modal-title" />
+                <ui:Label name="delete-prompt" class="modal-description" />
+                <ui:TextField name="delete-name-input" label="Character name" class="delete-name-input" />
+                <ui:Label name="delete-status" class="modal-status" />
+                <ui:VisualElement class="modal-actions">
+                    <ui:Button name="delete-cancel-button" text="CANCEL" class="modal-secondary-button" />
+                    <ui:Button name="delete-confirm-button" text="DELETE" class="modal-delete-button" />
+                </ui:VisualElement>
+            </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

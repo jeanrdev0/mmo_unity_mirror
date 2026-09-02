@@ -161,6 +161,11 @@
     align-items: center;
 }
 
+.bottom-action-buttons {
+    flex-direction: row;
+    align-items: center;
+}
+
 .status-label {
     display: none;
     min-height: 18px;
@@ -175,7 +180,10 @@
 }
 
 .primary-button,
-.secondary-button {
+.secondary-button,
+.delete-button,
+.modal-secondary-button,
+.modal-delete-button {
     height: 46px;
     border-top-width: 0;
     border-right-width: 0;
@@ -194,6 +202,19 @@
     background-color: #dddddd;
 }
 
+.delete-button {
+    display: none;
+    width: 110px;
+    margin-right: 10px;
+    color: #ffffff;
+    background-color: #652e2e;
+}
+
+.delete-button:hover,
+.modal-delete-button:hover {
+    background-color: #8a3939;
+}
+
 .primary-button:hover {
     background-color: #ffffff;
 }
@@ -210,7 +231,101 @@
 
 .primary-button:disabled,
 .secondary-button:disabled,
+.delete-button:disabled,
+.modal-secondary-button:disabled,
+.modal-delete-button:disabled,
 .character-card:disabled {
     color: #777777;
     background-color: #2a2a2a;
+}
+
+.modal-backdrop {
+    display: none;
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(0, 0, 0, 0.72);
+}
+
+.delete-modal-panel {
+    width: 420px;
+    padding: 24px;
+    color: #ffffff;
+    background-color: #181818;
+    border-top-color: #555555;
+    border-right-color: #555555;
+    border-bottom-color: #555555;
+    border-left-color: #555555;
+    border-top-width: 1px;
+    border-right-width: 1px;
+    border-bottom-width: 1px;
+    border-left-width: 1px;
+    border-top-left-radius: 4px;
+    border-top-right-radius: 4px;
+    border-bottom-left-radius: 4px;
+    border-bottom-right-radius: 4px;
+}
+
+.modal-title {
+    margin-bottom: 12px;
+    font-size: 20px;
+    -unity-font-style: bold;
+}
+
+.modal-description {
+    margin-bottom: 14px;
+    color: #d0d0d0;
+    white-space: normal;
+}
+
+.delete-name-input {
+    margin-bottom: 8px;
+}
+
+.delete-name-input > .unity-base-field__label {
+    color: #bcbcbc;
+}
+
+.delete-name-input > .unity-base-field__input {
+    color: #ffffff;
+    background-color: #292929;
+}
+
+.modal-status {
+    display: none;
+    min-height: 18px;
+    margin-top: 4px;
+    color: #ff8585;
+    font-size: 12px;
+}
+
+.modal-actions {
+    margin-top: 16px;
+    flex-direction: row;
+    justify-content: flex-end;
+}
+
+.modal-secondary-button,
+.modal-delete-button {
+    width: 120px;
+    height: 40px;
+}
+
+.modal-secondary-button {
+    margin-right: 8px;
+    color: #ffffff;
+    background-color: #3a3a3a;
+}
+
+.modal-secondary-button:hover {
+    background-color: #4a4a4a;
+}
+
+.modal-delete-button {
+    color: #ffffff;
+    background-color: #652e2e;
 }

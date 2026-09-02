@@ -16,8 +16,17 @@ public sealed class CharacterSelectUI : MonoBehaviour
     private Label statusLabel;
     private Button createButton;
     private Button startButton;
+    private Button deleteButton;
+    private VisualElement deleteModal;
+    private Label deletePrompt;
+    private TextField deleteNameInput;
+    private Label deleteStatus;
+    private Button deleteCancelButton;
+    private Button deleteConfirmButton;
+    private CharacterInfoMessage pendingDeleteCharacter;
     private long? selectedCharacterId;
     private bool waiting;
+    private bool deleting;
     private string currentStatus = "Loading characters...";
     private bool currentStatusIsError;
 
@@ -39,6 +48,7 @@ public sealed class CharacterSelectUI : MonoBehaviour
         if (manager != null)
         {
             manager.CharacterListResult += OnCharacterListResult;
+            manager.CharacterDeleteResult += OnCharacterDeleteResult;
             manager.CharacterSelectResult += OnCharacterSelectResult;
         }
 
@@ -51,20 +61,31 @@ public sealed class CharacterSelectUI : MonoBehaviour
         if (manager != null)
         {
             manager.CharacterListResult -= OnCharacterListResult;
+            manager.CharacterDeleteResult -= OnCharacterDeleteResult;
             manager.CharacterSelectResult -= OnCharacterSelectResult;
         }
     }
 
     private void OnUiReloaded(PanelRenderer _, VisualElement rootElement)
     {
+        DetachUiCallbacks();
         characterList = rootElement.Q<VisualElement>("character-list");
         emptyState = rootElement.Q<Label>("empty-state");
         statusLabel = rootElement.Q<Label>("character-status");
         createButton = rootElement.Q<Button>("create-character-button");
         startButton = rootElement.Q<Button>("start-button");
+        deleteButton = rootElement.Q<Button>("delete-character-button");
+        deleteModal = rootElement.Q<VisualElement>("delete-modal");
+        deletePrompt = rootElement.Q<Label>("delete-prompt");
+        deleteNameInput = rootElement.Q<TextField>("delete-name-input");
+        deleteStatus = rootElement.Q<Label>("delete-status");
+        deleteCancelButton = rootElement.Q<Button>("delete-cancel-button");
+        deleteConfirmButton = rootElement.Q<Button>("delete-confirm-button");
 
         if (characterList == null || emptyState == null || statusLabel == null ||
-            createButton == null || startButton == null)
+            createButton == null || startButton == null || deleteButton == null ||
+            deleteModal == null || deletePrompt == null || deleteNameInput == null ||
+            deleteStatus == null || deleteCancelButton == null || deleteConfirmButton == null)
         {
             Debug.LogError("CharacterSelectTemplate.uxml does not contain all required elements.");
             return;
@@ -72,9 +93,14 @@ public sealed class CharacterSelectUI : MonoBehaviour
 
         createButton.clicked += OpenCharacterCreate;
         startButton.clicked += EnterWorld;
+        deleteButton.clicked += OpenDeleteModal;
+        deleteCancelButton.clicked += CloseDeleteModal;
+        deleteConfirmButton.clicked += ConfirmDelete;
+        deleteNameInput.RegisterValueChangedCallback(OnDeleteNameChanged);
         RenderCharacters();
         SetWaiting(waiting);
         ShowStatus(currentStatus, currentStatusIsError);
+        UpdateDeleteControls();
     }
 
     private async void RequestCharacters()
@@ -149,6 +175,27 @@ public sealed class CharacterSelectUI : MonoBehaviour
 
         SetWaiting(false);
         ShowStatus(result.Error ?? "Could not enter the world.", true);
+    }
+
+    private void OnCharacterDeleteResult(CharacterDeleteResultMessage result)
+    {
+        deleting = false;
+        SetWaiting(false);
+
+        if (!result.Success)
+        {
+            ShowDeleteStatus(result.Error ?? "Could not delete the character.");
+            return;
+        }
+
+        characters.RemoveAll(character => character.CharacterId == result.CharacterId);
+        if (selectedCharacterId == result.CharacterId)
+            selectedCharacterId = null;
+
+        CloseDeleteModalInternal();
+        EnsureValidSelection();
+        RenderCharacters();
+        ShowStatus("Character deleted.", false);
     }
 
     private void EnsureValidSelection()
@@ -236,6 +283,117 @@ public sealed class CharacterSelectUI : MonoBehaviour
 
         if (startButton != null)
             startButton.SetEnabled(!waiting && selected != null);
+
+        UpdateDeleteControls();
+    }
+
+    private void OpenDeleteModal()
+    {
+        if (waiting || !selectedCharacterId.HasValue)
+            return;
+
+        CharacterInfoMessage selected = FindCharacter(selectedCharacterId.Value);
+        if (selected == null)
+            return;
+
+        pendingDeleteCharacter = selected;
+        deleteNameInput.value = string.Empty;
+        ShowDeleteStatus(string.Empty);
+        UpdateDeleteControls();
+        deleteNameInput.Focus();
+    }
+
+    private void CloseDeleteModal()
+    {
+        if (!deleting)
+            CloseDeleteModalInternal();
+    }
+
+    private void CloseDeleteModalInternal()
+    {
+        pendingDeleteCharacter = null;
+        if (deleteNameInput != null)
+            deleteNameInput.value = string.Empty;
+        ShowDeleteStatus(string.Empty);
+        UpdateDeleteControls();
+    }
+
+    private async void ConfirmDelete()
+    {
+        if (waiting || pendingDeleteCharacter == null || !ConfirmationMatches())
+            return;
+
+        MMO_NetworkManager manager = MMO_NetworkManager.singleton;
+        if (manager == null || !manager.IsGatewayConnected)
+        {
+            ShowDeleteStatus("The server connection is unavailable.");
+            return;
+        }
+
+        deleting = true;
+        SetWaiting(true);
+        ShowDeleteStatus(string.Empty);
+        if (!await manager.DeleteCharacterAsync(
+                pendingDeleteCharacter.CharacterId,
+                deleteNameInput.value))
+        {
+            deleting = false;
+            SetWaiting(false);
+            ShowDeleteStatus("Could not send the deletion request.");
+        }
+    }
+
+    private void OnDeleteNameChanged(ChangeEvent<string> _)
+    {
+        UpdateDeleteControls();
+    }
+
+    private bool ConfirmationMatches() =>
+        pendingDeleteCharacter != null && deleteNameInput != null &&
+        string.Equals(
+            deleteNameInput.value?.Trim(),
+            pendingDeleteCharacter.Name?.Trim(),
+            System.StringComparison.OrdinalIgnoreCase);
+
+    private void UpdateDeleteControls()
+    {
+        CharacterInfoMessage selected = selectedCharacterId.HasValue
+            ? FindCharacter(selectedCharacterId.Value)
+            : null;
+
+        if (deleteButton != null)
+        {
+            deleteButton.style.display = selected == null ? DisplayStyle.None : DisplayStyle.Flex;
+            deleteButton.SetEnabled(!waiting && selected != null);
+        }
+
+        if (deleteModal != null)
+            deleteModal.style.display = pendingDeleteCharacter == null ? DisplayStyle.None : DisplayStyle.Flex;
+        if (deletePrompt != null && pendingDeleteCharacter != null)
+        {
+            deletePrompt.text =
+                $"Type {GetDisplayName(pendingDeleteCharacter)} to permanently delete this character.";
+        }
+        if (deleteNameInput != null)
+            deleteNameInput.SetEnabled(!waiting);
+        if (deleteCancelButton != null)
+            deleteCancelButton.SetEnabled(!waiting);
+        if (deleteConfirmButton != null)
+        {
+            deleteConfirmButton.text = deleting ? "DELETING..." : "DELETE";
+            deleteConfirmButton.SetEnabled(!waiting && ConfirmationMatches());
+        }
+    }
+
+    private void ShowDeleteStatus(string message)
+    {
+        if (deleteStatus == null)
+            return;
+
+        deleteStatus.text = message ?? string.Empty;
+        deleteStatus.style.display = string.IsNullOrEmpty(deleteStatus.text)
+            ? DisplayStyle.None
+            : DisplayStyle.Flex;
     }
 
     private CharacterInfoMessage FindCharacter(long characterId)
@@ -280,6 +438,8 @@ public sealed class CharacterSelectUI : MonoBehaviour
 
         foreach (Button card in characterCards)
             card.SetEnabled(!value);
+
+        UpdateDeleteControls();
     }
 
     private void ShowStatus(string message, bool error)
@@ -297,11 +457,24 @@ public sealed class CharacterSelectUI : MonoBehaviour
 
     private void OnDestroy()
     {
+        DetachUiCallbacks();
+        if (panelRenderer != null)
+            panelRenderer.UnregisterUIReloadCallback(OnUiReloaded);
+    }
+
+    private void DetachUiCallbacks()
+    {
         if (createButton != null)
             createButton.clicked -= OpenCharacterCreate;
         if (startButton != null)
             startButton.clicked -= EnterWorld;
-        if (panelRenderer != null)
-            panelRenderer.UnregisterUIReloadCallback(OnUiReloaded);
+        if (deleteButton != null)
+            deleteButton.clicked -= OpenDeleteModal;
+        if (deleteCancelButton != null)
+            deleteCancelButton.clicked -= CloseDeleteModal;
+        if (deleteConfirmButton != null)
+            deleteConfirmButton.clicked -= ConfirmDelete;
+        if (deleteNameInput != null)
+            deleteNameInput.UnregisterValueChangedCallback(OnDeleteNameChanged);
     }
 }

@@ -31,7 +31,10 @@ public sealed class MmoDbContext(DbContextOptions<MmoDbContext> options) : DbCon
             entity.Property(character => character.Name).HasColumnName("name").HasMaxLength(32).IsRequired();
             entity.Property(character => character.NameNormalized).HasColumnName("name_normalized").HasMaxLength(32).IsRequired();
             entity.Property(character => character.CreatedAt).HasColumnName("created_at").IsRequired();
-            entity.HasIndex(character => character.NameNormalized).IsUnique();
+            entity.Property(character => character.DeletedAt).HasColumnName("deleted_at");
+            entity.HasIndex(character => character.NameNormalized)
+                .IsUnique()
+                .HasFilter("deleted_at IS NULL");
             entity.HasIndex(character => character.AccountId);
             entity.HasOne(character => character.Account)
                 .WithMany(account => account.Characters)

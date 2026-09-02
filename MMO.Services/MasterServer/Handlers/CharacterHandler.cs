@@ -19,6 +19,7 @@ public sealed class CharacterHandler(
     {
         nameof(CharacterListRequestMessage) => ListAsync(client, packet.RequestId),
         nameof(CharacterCreateRequestMessage) => CreateAsync(client, packet),
+        nameof(CharacterDeleteRequestMessage) => DeleteAsync(client, packet),
         nameof(CharacterSelectRequestMessage) => SelectAsync(client, packet),
         _ => Task.CompletedTask
     };
@@ -37,6 +38,40 @@ public sealed class CharacterHandler(
             Success = true,
             Characters = characters.Select(ToMessage).ToList()
         }, requestId).ConfigureAwait(false);
+    }
+
+    private async Task DeleteAsync(MasterClientConnection client, NetworkPacket packet)
+    {
+        CharacterDeleteRequestMessage request = PacketSerializer.DeserializeMessage<CharacterDeleteRequestMessage>(packet);
+        CharacterDeleteResultMessage result = new() { CharacterId = request.CharacterId };
+
+        if (client.AccountId is not long accountId)
+        {
+            result.Error = "Authentication required.";
+        }
+        else if (request.CharacterId <= 0 || string.IsNullOrWhiteSpace(request.Name))
+        {
+            result.Error = "Invalid character deletion request.";
+        }
+        else if (clients.GetByCharacter(request.CharacterId) is not null)
+        {
+            result.Error = "A connected character cannot be deleted.";
+        }
+        else
+        {
+            CharacterDeleteOutcome outcome = await accounts
+                .DeleteCharacterAsync(accountId, request.CharacterId, request.Name)
+                .ConfigureAwait(false);
+            result.Success = outcome == CharacterDeleteOutcome.Deleted;
+            result.Error = outcome switch
+            {
+                CharacterDeleteOutcome.NotFound => "Character does not belong to this account or was already deleted.",
+                CharacterDeleteOutcome.NameMismatch => "The confirmation name does not match the character name.",
+                _ => null
+            };
+        }
+
+        await SendAsync(client, result, packet.RequestId).ConfigureAwait(false);
     }
 
     private async Task CreateAsync(MasterClientConnection client, NetworkPacket packet)
@@ -77,21 +112,22 @@ public sealed class CharacterHandler(
 
         CharacterSelectRequestMessage request = PacketSerializer.DeserializeMessage<CharacterSelectRequestMessage>(packet);
         Character? character = await accounts.GetCharacterAsync(accountId, request.CharacterId).ConfigureAwait(false);
-        bool selected = character is not null && clients.TrySetCharacter(client.GatewayConnectionId, character.Id, character.Name);
-        InstanceConnection? world = selected ? instances.GetAvailableWorld() : null;
-        string? ticket = world is null || character is null ? null : tickets.Issue(
+        InstanceConnection? world = character is null ? null : instances.GetAvailableWorld();
+        bool selected = character is not null && world is not null &&
+            clients.TrySetCharacter(client.GatewayConnectionId, character.Id, character.Name);
+        string? ticket = !selected ? null : tickets.Issue(
             client.GatewayConnectionId,
             accountId,
-            character.Id,
-            character.Name,
-            world.InstanceId);
+            character!.Id,
+            character!.Name,
+            world!.InstanceId);
 
         await SendAsync(client, new CharacterSelectResultMessage
         {
             Success = selected && world is not null,
             Error = character is null ? "Character does not belong to this account."
-                : !selected ? "Character is already connected."
-                : world is null ? "World server is unavailable." : null,
+                : world is null ? "World server is unavailable."
+                : !selected ? "Character is already connected." : null,
             Character = selected && world is not null ? ToMessage(character!) : null,
             Ticket = ticket,
             InstanceId = world?.InstanceId,

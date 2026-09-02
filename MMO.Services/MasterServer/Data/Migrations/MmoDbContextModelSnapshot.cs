@@ -78,6 +78,10 @@ namespace MasterServer.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -95,7 +99,8 @@ namespace MasterServer.Data.Migrations
                     b.HasIndex("AccountId");
 
                     b.HasIndex("NameNormalized")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("deleted_at IS NULL");
 
                     b.ToTable("characters", (string)null);
                 });

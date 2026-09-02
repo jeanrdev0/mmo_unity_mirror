@@ -38,7 +38,7 @@ public sealed class AccountRepository(DbContextOptions<MmoDbContext> options)
     {
         await using MmoDbContext database = new(options);
         return await database.Characters.AsNoTracking()
-            .Where(character => character.AccountId == accountId)
+            .Where(character => character.AccountId == accountId && character.DeletedAt == null)
             .OrderBy(character => character.Id)
             .ToListAsync()
             .ConfigureAwait(false);
@@ -50,7 +50,9 @@ public sealed class AccountRepository(DbContextOptions<MmoDbContext> options)
         string normalizedName = trimmedName.ToUpperInvariant();
 
         await using MmoDbContext database = new(options);
-        if (await database.Characters.AnyAsync(character => character.NameNormalized == normalizedName).ConfigureAwait(false))
+        if (await database.Characters.AnyAsync(
+                character => character.NameNormalized == normalizedName && character.DeletedAt == null)
+            .ConfigureAwait(false))
             return (null, true);
 
         Character character = new()
@@ -77,7 +79,41 @@ public sealed class AccountRepository(DbContextOptions<MmoDbContext> options)
     {
         await using MmoDbContext database = new(options);
         return await database.Characters.AsNoTracking()
-            .SingleOrDefaultAsync(character => character.AccountId == accountId && character.Id == characterId)
+            .SingleOrDefaultAsync(
+                character => character.AccountId == accountId &&
+                             character.Id == characterId &&
+                             character.DeletedAt == null)
             .ConfigureAwait(false);
     }
+
+    public async Task<CharacterDeleteOutcome> DeleteCharacterAsync(
+        long accountId,
+        long characterId,
+        string confirmationName)
+    {
+        string normalizedName = confirmationName.Trim().ToUpperInvariant();
+        await using MmoDbContext database = new(options);
+        Character? character = await database.Characters
+            .SingleOrDefaultAsync(
+                candidate => candidate.AccountId == accountId &&
+                             candidate.Id == characterId &&
+                             candidate.DeletedAt == null)
+            .ConfigureAwait(false);
+
+        if (character is null)
+            return CharacterDeleteOutcome.NotFound;
+        if (!string.Equals(character.NameNormalized, normalizedName, StringComparison.Ordinal))
+            return CharacterDeleteOutcome.NameMismatch;
+
+        character.DeletedAt = DateTime.UtcNow;
+        await database.SaveChangesAsync().ConfigureAwait(false);
+        return CharacterDeleteOutcome.Deleted;
+    }
+}
+
+public enum CharacterDeleteOutcome
+{
+    Deleted,
+    NotFound,
+    NameMismatch
 }
