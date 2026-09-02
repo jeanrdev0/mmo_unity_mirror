@@ -13,6 +13,8 @@ namespace MMO.Unity.Connections.Master
         private readonly object requestsLock = new object();
         private readonly Dictionary<string, TaskCompletionSource<GameTicketValidateResultMessage>> requests =
             new Dictionary<string, TaskCompletionSource<GameTicketValidateResultMessage>>();
+        private readonly Dictionary<string, TaskCompletionSource<InstanceTravelResultMessage>> travelRequests =
+            new Dictionary<string, TaskCompletionSource<InstanceTravelResultMessage>>();
 
         public WorldMasterConnection(
             string instanceId,
@@ -21,14 +23,17 @@ namespace MMO.Unity.Connections.Master
             int maxPlayers,
             Func<int> playerCount,
             Func<InstanceState> state,
-            Action<string> log)
+            Action<string> log,
+            InstanceType instanceType = InstanceType.World,
+            string endpointName = "World->Master",
+            bool reconnect = true)
         {
             connection = new InstanceEndpointConnection(
-                "World->Master",
+                endpointName,
                 new InstanceRegisterMessage
                 {
                     InstanceId = instanceId,
-                    InstanceType = InstanceType.World,
+                    InstanceType = instanceType,
                     Host = advertisedHost,
                     Port = mirrorPort,
                     MaxPlayers = maxPlayers,
@@ -36,8 +41,47 @@ namespace MMO.Unity.Connections.Master
                 },
                 playerCount,
                 state,
-                log);
+                log,
+                reconnect);
             connection.RegisterHandler<GameTicketValidateResultMessage>(OnTicketResultAsync);
+            connection.RegisterHandler<InstanceTravelResultMessage>(OnTravelResultAsync);
+        }
+
+        public event Action Disconnected
+        {
+            add => connection.Disconnected += value;
+            remove => connection.Disconnected -= value;
+        }
+
+        public async Task<InstanceTravelResultMessage> RequestTravelAsync(
+            long characterId,
+            InstanceType destinationType,
+            CancellationToken cancellationToken)
+        {
+            string requestId = Guid.NewGuid().ToString("N");
+            TaskCompletionSource<InstanceTravelResultMessage> completion =
+                new TaskCompletionSource<InstanceTravelResultMessage>();
+            lock (requestsLock) travelRequests[requestId] = completion;
+
+            try
+            {
+                bool sent = await connection.SendAsync(new InstanceTravelRequestMessage
+                {
+                    RequestId = requestId,
+                    CharacterId = characterId,
+                    DestinationType = destinationType
+                }, cancellationToken);
+                if (!sent) return TravelFailed("Master is unavailable.");
+
+                Task timeout = Task.Delay(TimeSpan.FromSeconds(90), cancellationToken);
+                Task completed = await Task.WhenAny(completion.Task, timeout);
+                if (completed != completion.Task) return TravelFailed("Travel request timed out.");
+                return await completion.Task;
+            }
+            finally
+            {
+                lock (requestsLock) travelRequests.Remove(requestId);
+            }
         }
 
         public Task StartAsync(string masterHost, int masterPort, CancellationToken cancellationToken) =>
@@ -80,8 +124,19 @@ namespace MMO.Unity.Connections.Master
             return Task.CompletedTask;
         }
 
+        private Task OnTravelResultAsync(InstanceTravelResultMessage result)
+        {
+            TaskCompletionSource<InstanceTravelResultMessage> completion;
+            lock (requestsLock) travelRequests.TryGetValue(result.RequestId, out completion);
+            completion?.TrySetResult(result);
+            return Task.CompletedTask;
+        }
+
         private static GameTicketValidateResultMessage Failed(string error) =>
             new GameTicketValidateResultMessage { Error = error };
+
+        private static InstanceTravelResultMessage TravelFailed(string error) =>
+            new InstanceTravelResultMessage { Error = error };
 
         public void Dispose() => connection.Dispose();
     }

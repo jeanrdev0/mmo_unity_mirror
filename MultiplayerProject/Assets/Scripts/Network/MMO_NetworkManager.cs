@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Mirror;
 using MMO.Unity.Connections.Gateway;
+using MMO.Unity.Connections.InstanceManager;
 using MMO.Unity.Connections.Master;
 using MMO.Unity.Core.Protocol;
 using UnityEngine;
@@ -15,8 +16,10 @@ public class MMO_NetworkManager : NetworkManager
 {
     private const int NetworkSendRate = 30;
     private const int ClientTargetFrameRate = 60;
+    private const double DynamicInstanceIdleTimeoutSeconds = 5d * 60d;
+    private const double InstanceManagerWatchdogSeconds = 30d;
 
-    public enum RuntimeMode { Client, World }
+    public enum RuntimeMode { Client, World, Instance }
 
     [Header("Gateway")]
     [SerializeField] private string gatewayHost = "127.0.0.1";
@@ -29,10 +32,20 @@ public class MMO_NetworkManager : NetworkManager
     [SerializeField] private string advertisedHost = "127.0.0.1";
     [SerializeField] private ushort mirrorPort = 7777;
 
+    [Header("Dynamic Instance")]
+    [SerializeField] private string managerHost = "127.0.0.1";
+    [SerializeField] private int managerPort = 9000;
+    [SerializeField] private InstanceType instanceType = InstanceType.Dungeon;
+    [SerializeField] private string instanceScene = "Dungeon";
+
     private readonly ConcurrentQueue<Action> mainThreadActions = new ConcurrentQueue<Action>();
     private CancellationTokenSource lifetimeCancellation;
     private GatewayConnection gateway;
     private WorldMasterConnection worldMaster;
+    private DynamicInstanceConnection dynamicInstance;
+    private double instanceEmptySince = -1d;
+    private double instanceManagerUnavailableSince = -1d;
+    private bool instanceShutdownRequested;
 
     public new static MMO_NetworkManager singleton => NetworkManager.singleton as MMO_NetworkManager;
     public bool IsGatewayConnected => gateway != null && gateway.IsConnected;
@@ -59,7 +72,7 @@ public class MMO_NetworkManager : NetworkManager
         ReadCommandLineArguments();
         ConfigureRuntimeFrameRate();
         lifetimeCancellation = new CancellationTokenSource();
-        if (StartupMode == RuntimeMode.World) return;
+        if (StartupMode != RuntimeMode.Client) return;
 
         gateway = new GatewayConnection(message => Enqueue(() => Debug.Log(message)));
         gateway.LoginResult += result => Enqueue(() => HandleLoginResult(result));
@@ -92,6 +105,8 @@ public class MMO_NetworkManager : NetworkManager
     {
         base.Update();
         while (mainThreadActions.TryDequeue(out Action action)) action();
+        MonitorDynamicInstanceIdle();
+        MonitorInstanceManagerWatchdog();
     }
 
     public async Task ConnectGatewayAsync()
@@ -148,10 +163,174 @@ public class MMO_NetworkManager : NetworkManager
         await worldMaster.StartAsync(masterHost, masterPort, lifetimeCancellation.Token);
     }
 
+    public async Task StartInstanceAsync()
+    {
+        if (StartupMode != RuntimeMode.Instance || dynamicInstance != null) return;
+        if (transport is PortTransport portTransport) portTransport.Port = mirrorPort;
+        onlineScene = instanceScene;
+        StartServer();
+
+        while (NetworkServer.active && SceneManager.GetActiveScene().name != instanceScene)
+            await Task.Yield();
+        if (!NetworkServer.active) return;
+
+        instanceManagerUnavailableSince = Time.realtimeSinceStartupAsDouble;
+        dynamicInstance = new DynamicInstanceConnection(
+            instanceId,
+            instanceType,
+            advertisedHost,
+            mirrorPort,
+            maxConnections,
+            () => NetworkServer.connections.Count,
+            () => instanceShutdownRequested
+                ? InstanceState.Stopping
+                : NetworkServer.active && SceneManager.GetActiveScene().name == instanceScene
+                    ? InstanceState.Ready
+                    : InstanceState.Starting,
+            message => Enqueue(() => Debug.Log(message)),
+            () => Enqueue(BeginInstanceManagerWatchdog),
+            () => Enqueue(CancelInstanceManagerWatchdog));
+
+        try
+        {
+            await dynamicInstance.StartAsync(
+                masterHost,
+                masterPort,
+                managerHost,
+                managerPort,
+                lifetimeCancellation.Token);
+        }
+        catch (OperationCanceledException) when (lifetimeCancellation.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception)
+        {
+            Debug.LogWarning($"[Unity/Instance] Could not register instance: {exception.Message}");
+            ShutdownDynamicInstance("Initial service connection failed.");
+        }
+    }
+
+    private void MonitorDynamicInstanceIdle()
+    {
+        if (StartupMode != RuntimeMode.Instance || !NetworkServer.active || instanceShutdownRequested)
+            return;
+
+        if (NetworkServer.connections.Count > 0)
+        {
+            instanceEmptySince = -1d;
+            return;
+        }
+
+        double now = Time.realtimeSinceStartupAsDouble;
+        if (instanceEmptySince < 0d)
+        {
+            instanceEmptySince = now;
+            return;
+        }
+
+        if (now - instanceEmptySince < DynamicInstanceIdleTimeoutSeconds)
+            return;
+
+        ShutdownDynamicInstance("No players for 5 minutes.");
+    }
+
+    private void BeginInstanceManagerWatchdog()
+    {
+        if (StartupMode != RuntimeMode.Instance || instanceShutdownRequested ||
+            instanceManagerUnavailableSince >= 0d)
+        {
+            return;
+        }
+
+        instanceManagerUnavailableSince = Time.realtimeSinceStartupAsDouble;
+        Debug.LogWarning("[Unity/Instance] Instance Manager connection lost. Waiting up to 30 seconds.");
+    }
+
+    private void CancelInstanceManagerWatchdog()
+    {
+        if (StartupMode != RuntimeMode.Instance || instanceShutdownRequested)
+            return;
+
+        if (instanceManagerUnavailableSince >= 0d)
+            Debug.Log("[Unity/Instance] Instance Manager connection restored.");
+        instanceManagerUnavailableSince = -1d;
+    }
+
+    private void MonitorInstanceManagerWatchdog()
+    {
+        if (StartupMode != RuntimeMode.Instance || instanceShutdownRequested ||
+            instanceManagerUnavailableSince < 0d)
+        {
+            return;
+        }
+
+        if (Time.realtimeSinceStartupAsDouble - instanceManagerUnavailableSince < InstanceManagerWatchdogSeconds)
+            return;
+
+        ShutdownDynamicInstance("Instance Manager was unavailable for 30 seconds.");
+    }
+
+    private void ShutdownDynamicInstance(string reason)
+    {
+        if (StartupMode != RuntimeMode.Instance || instanceShutdownRequested)
+            return;
+
+        instanceShutdownRequested = true;
+        Debug.Log($"[Unity/Instance] {reason} Shutting down '{instanceId}'.");
+        dynamicInstance?.Dispose();
+        if (NetworkServer.active)
+            StopServer();
+
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
+    }
+
     public Task<GameTicketValidateResultMessage> ValidateGameTicketAsync(string ticket) =>
-        worldMaster == null
-            ? Task.FromResult(new GameTicketValidateResultMessage { Error = "Master connection is unavailable." })
-            : worldMaster.ValidateTicketAsync(ticket, lifetimeCancellation.Token);
+        worldMaster != null
+            ? worldMaster.ValidateTicketAsync(ticket, lifetimeCancellation.Token)
+            : dynamicInstance != null
+                ? dynamicInstance.ValidateTicketAsync(ticket, lifetimeCancellation.Token)
+                : Task.FromResult(new GameTicketValidateResultMessage { Error = "Master connection is unavailable." });
+
+    public Task<InstanceTravelResultMessage> RequestInstanceTravelAsync(
+        long characterId,
+        InstanceType destinationType) =>
+        worldMaster != null
+            ? worldMaster.RequestTravelAsync(characterId, destinationType, lifetimeCancellation.Token)
+            : dynamicInstance != null
+                ? dynamicInstance.RequestTravelAsync(characterId, destinationType, lifetimeCancellation.Token)
+                : Task.FromResult(new InstanceTravelResultMessage { Error = "Master connection is unavailable." });
+
+    public void BeginInstanceTravel(InstanceTravelResultMessage result)
+    {
+        if (!result.Success || string.IsNullOrWhiteSpace(result.Ticket) ||
+            string.IsNullOrWhiteSpace(result.ServerHost) || result.ServerPort is <= 0 or > ushort.MaxValue ||
+            string.IsNullOrWhiteSpace(result.SceneName))
+        {
+            Debug.LogError($"Invalid instance travel result: {result.Error}");
+            return;
+        }
+
+        _ = ChangeInstanceAsync(result);
+    }
+
+    private async Task ChangeInstanceAsync(InstanceTravelResultMessage result)
+    {
+        if (NetworkClient.active)
+        {
+            StopClient();
+            while (NetworkClient.active) await Task.Yield();
+        }
+
+        networkAddress = result.ServerHost;
+        onlineScene = result.SceneName;
+        if (transport is PortTransport portTransport) portTransport.Port = (ushort)result.ServerPort;
+        ((MMO_Authenticator)authenticator).SetTicket(result.Ticket);
+        StartClient();
+    }
 
     public Task<bool> LoginAsync(string username, string password) =>
         gateway.LoginAsync(username, password, lifetimeCancellation.Token);
@@ -215,9 +394,14 @@ public class MMO_NetworkManager : NetworkManager
         for (int index = 0; index < arguments.Length - 1; index++)
         {
             if (string.Equals(arguments[index], "-mode", StringComparison.OrdinalIgnoreCase))
-                StartupMode = string.Equals(arguments[++index], "world", StringComparison.OrdinalIgnoreCase)
+            {
+                string mode = arguments[++index];
+                StartupMode = string.Equals(mode, "world", StringComparison.OrdinalIgnoreCase)
                     ? RuntimeMode.World
-                    : RuntimeMode.Client;
+                    : string.Equals(mode, "instance", StringComparison.OrdinalIgnoreCase)
+                        ? RuntimeMode.Instance
+                        : RuntimeMode.Client;
+            }
             else if (string.Equals(arguments[index], "-gatewayHost", StringComparison.OrdinalIgnoreCase))
                 gatewayHost = arguments[++index];
             else if (string.Equals(arguments[index], "-gatewayPort", StringComparison.OrdinalIgnoreCase) &&
@@ -235,6 +419,19 @@ public class MMO_NetworkManager : NetworkManager
             else if (string.Equals(arguments[index], "-mirrorPort", StringComparison.OrdinalIgnoreCase) &&
                      ushort.TryParse(arguments[++index], out ushort parsedMirrorPort))
                 mirrorPort = parsedMirrorPort;
+            else if (string.Equals(arguments[index], "-managerHost", StringComparison.OrdinalIgnoreCase))
+                managerHost = arguments[++index];
+            else if (string.Equals(arguments[index], "-managerPort", StringComparison.OrdinalIgnoreCase) &&
+                     int.TryParse(arguments[++index], out int parsedManagerPort) && parsedManagerPort is > 0 and <= ushort.MaxValue)
+                managerPort = parsedManagerPort;
+            else if (string.Equals(arguments[index], "-instanceType", StringComparison.OrdinalIgnoreCase) &&
+                     Enum.TryParse(arguments[++index], true, out InstanceType parsedInstanceType))
+                instanceType = parsedInstanceType;
+            else if (string.Equals(arguments[index], "-scene", StringComparison.OrdinalIgnoreCase))
+                instanceScene = arguments[++index];
+            else if (string.Equals(arguments[index], "-maxPlayers", StringComparison.OrdinalIgnoreCase) &&
+                     int.TryParse(arguments[++index], out int parsedMaxPlayers) && parsedMaxPlayers > 0)
+                maxConnections = parsedMaxPlayers;
         }
     }
 
@@ -257,6 +454,7 @@ public class MMO_NetworkManager : NetworkManager
             : Instantiate(playerPrefab, startPosition.position, startPosition.rotation);
         Player player = playerObject.GetComponent<Player>();
         player.playerName = authentication.CharacterName;
+        player.characterId = authentication.CharacterId;
         playerObject.name = $"{authentication.CharacterName} [characterId={authentication.CharacterId}]";
         NetworkServer.AddPlayerForConnection(connection, playerObject);
     }
@@ -268,6 +466,7 @@ public class MMO_NetworkManager : NetworkManager
             lifetimeCancellation?.Cancel();
             gateway?.Dispose();
             worldMaster?.Dispose();
+            dynamicInstance?.Dispose();
             lifetimeCancellation?.Dispose();
         }
         base.OnDestroy();

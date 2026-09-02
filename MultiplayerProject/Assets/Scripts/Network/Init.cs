@@ -49,6 +49,12 @@ public class Init : MonoBehaviour
             yield break;
         }
 
+        if (manager.StartupMode == MMO_NetworkManager.RuntimeMode.Instance)
+        {
+            _ = manager.StartInstanceAsync();
+            yield break;
+        }
+
         _ = manager.ConnectGatewayAsync();
         while (!manager.GatewayConnectionFinished) yield return null;
         if (manager.IsGatewayReady)

@@ -67,9 +67,9 @@ public sealed class ClientRegistry
         }
     }
 
-    public bool TrySetCharacter(int connectionId, long characterId)
+    public bool TrySetCharacter(int connectionId, long characterId, string characterName)
     {
-        if (characterId <= 0) return false;
+        if (characterId <= 0 || string.IsNullOrWhiteSpace(characterName)) return false;
         lock (syncRoot)
         {
             if (!byGatewayConnection.TryGetValue(connectionId, out MasterClientConnection? client) || client.AccountId is null)
@@ -77,6 +77,7 @@ public sealed class ClientRegistry
             if (byCharacter.TryGetValue(characterId, out MasterClientConnection? existing) && existing != client) return false;
             if (client.CharacterId is long previous) byCharacter.Remove(previous);
             client.CharacterId = characterId;
+            client.CharacterName = characterName.Trim();
             client.CurrentInstanceId = null;
             byCharacter[characterId] = client;
             return true;

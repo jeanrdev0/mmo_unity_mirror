@@ -51,4 +51,10 @@ public sealed class ServiceRegistry
         lock (syncRoot)
             return byConnection.GetValueOrDefault(connectionId);
     }
+
+    public ServiceConnection? GetByType(ServiceType serviceType)
+    {
+        lock (syncRoot)
+            return byConnection.Values.FirstOrDefault(service => service.ServiceType == serviceType);
+    }
 }

@@ -79,6 +79,26 @@ public sealed class InstanceRegistry
             return [.. byInstanceId.Values];
     }
 
+    public ManagedInstance? GetByInstanceId(string instanceId)
+    {
+        if (string.IsNullOrWhiteSpace(instanceId)) return null;
+        lock (syncRoot)
+            return byInstanceId.GetValueOrDefault(instanceId.Trim());
+    }
+
+    public ManagedInstance? GetAvailable(InstanceType instanceType)
+    {
+        lock (syncRoot)
+        {
+            return byInstanceId.Values
+                .Where(instance => instance.InstanceType == instanceType &&
+                                   instance.State == InstanceState.Ready &&
+                                   instance.Players < instance.MaxPlayers)
+                .OrderBy(instance => instance.Players)
+                .FirstOrDefault();
+        }
+    }
+
     private static bool IsValid(InstanceRegisterMessage message) =>
         !string.IsNullOrWhiteSpace(message.InstanceId) &&
         !string.IsNullOrWhiteSpace(message.Host) &&

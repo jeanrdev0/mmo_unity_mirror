@@ -94,3 +94,37 @@ $env:MMO_WORLD_ADVERTISED_HOST = "127.0.0.1"
 $env:MMO_WORLD_PORT = "7777"
 .\MultiplayerProject\StartWorldServer.bat
 ```
+
+## Instâncias dinâmicas
+
+O fluxo de portal usa o Master para validar a origem do personagem e emitir um
+ticket único para o destino. Ao entrar no portal do World, o Master reutiliza
+uma Dungeon disponível ou pede ao InstanceManager para iniciar uma. O portal da
+Dungeon retorna para o World já registrado; o InstanceManager nunca inicia nem
+encerra o World.
+
+Antes do teste, gere uma build de servidor do projeto Unity. Por padrão, o
+InstanceManager procura por:
+
+```text
+MultiplayerProject\Builds\Windows\Server\MultiplayerProjectServer.exe
+```
+
+Se a build estiver em outro local, configure o caminho completo no `.env`:
+
+```text
+MMO_INSTANCE_SERVER_EXECUTABLE=C:\caminho\MultiplayerProjectServer.exe
+```
+
+Inicie Master, Gateway, InstanceManager e World. Quando o jogador entrar no
+portal, a Dungeon será iniciada automaticamente a partir da porta 7780. A faixa
+inicial, endereço anunciado e limite de jogadores podem ser ajustados por
+`MMO_INSTANCE_PORT_START`, `MMO_INSTANCE_ADVERTISED_HOST` e
+`MMO_INSTANCE_MAX_PLAYERS`.
+
+Cada instância dinâmica encerra o próprio processo quando permanece cinco
+minutos sem nenhuma conexão de jogador. O temporizador é reiniciado assim que
+um jogador entra. As conexões com o Master e o InstanceManager tentam se
+restabelecer automaticamente. Se o InstanceManager permanecer indisponível por
+30 segundos, a instância encerra o próprio processo; se o registro voltar antes
+desse prazo, o watchdog é cancelado. Essa regra não é aplicada ao World.

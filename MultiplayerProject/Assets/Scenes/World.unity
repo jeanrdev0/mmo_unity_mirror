@@ -489,6 +489,7 @@ GameObject:
   - component: {fileID: 736098417}
   - component: {fileID: 736098416}
   - component: {fileID: 736098415}
+  - component: {fileID: 736098419}
   m_Layer: 0
   m_Name: Portal
   m_TagString: Untagged
@@ -589,6 +590,19 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &736098419
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 736098414}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b1e7f20bb4a74ec8bff135f18fd00002, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  destinationType: 1
 --- !u!1 &832575517
 GameObject:
   m_ObjectHideFlags: 0
@@ -734,7 +748,7 @@ SceneRoots:
   m_Roots:
   - {fileID: 330585546}
   - {fileID: 410087041}
+  - {fileID: 1591837709}
   - {fileID: 832575519}
   - {fileID: 702473127}
-  - {fileID: 1591837709}
   - {fileID: 736098418}

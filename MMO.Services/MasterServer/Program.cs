@@ -32,9 +32,12 @@ GatewayClientConnectionHandler gatewayClients = new(server, registry, clientRegi
 gatewayClients.Register();
 AccountRepository accounts = new(databaseOptions);
 GameTicketRegistry gameTickets = new();
+InstanceAllocationService instanceAllocation = new(server, registry, instanceRegistry);
+instanceAllocation.Register();
 new LoginHandler(gatewayClients, clientRegistry, accounts).Register();
 new CharacterHandler(gatewayClients, clientRegistry, accounts, instanceRegistry, gameTickets).Register();
 new GameTicketHandler(server, instanceRegistry, clientRegistry, gameTickets).Register();
+new InstanceTravelHandler(server, instanceRegistry, clientRegistry, gameTickets, instanceAllocation).Register();
 
 Console.WriteLine($"[Master] Starting on port {port}.");
 await server.StartAsync(shutdown.Token);

@@ -88,6 +88,10 @@ MonoBehaviour:
   instanceId: world-1
   advertisedHost: 127.0.0.1
   mirrorPort: 7777
+  managerHost: 127.0.0.1
+  managerPort: 9000
+  instanceType: 1
+  instanceScene: Dungeon
 --- !u!114 &6954233616035424622
 MonoBehaviour:
   m_ObjectHideFlags: 0

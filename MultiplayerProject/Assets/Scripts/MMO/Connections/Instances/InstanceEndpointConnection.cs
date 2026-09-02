@@ -14,20 +14,26 @@ namespace MMO.Unity.Connections.Instances
         private readonly Func<int> playerCount;
         private readonly Func<InstanceState> state;
         private readonly Action<string> log;
+        private readonly bool reconnect;
         private int registered;
+
+        public event Action Registered;
+        public event Action Disconnected;
 
         public InstanceEndpointConnection(
             string endpointName,
             InstanceRegisterMessage registration,
             Func<int> playerCount,
             Func<InstanceState> state,
-            Action<string> log)
+            Action<string> log,
+            bool reconnect = true)
         {
             this.endpointName = endpointName;
             this.registration = registration;
             this.playerCount = playerCount;
             this.state = state;
             this.log = log;
+            this.reconnect = reconnect;
 
             client.Connected += OnConnectedAsync;
             client.Disconnected += OnDisconnected;
@@ -38,7 +44,7 @@ namespace MMO.Unity.Connections.Instances
         {
             _ = HeartbeatLoopAsync(cancellationToken);
             log?.Invoke($"[Unity/{endpointName}] Connecting to {host}:{port}...");
-            await client.ConnectAsync(host, port, true, cancellationToken);
+            await client.ConnectAsync(host, port, reconnect, cancellationToken);
         }
 
         public void RegisterHandler<T>(Func<T, Task> handler) => client.RegisterHandler(handler);
@@ -63,6 +69,7 @@ namespace MMO.Unity.Connections.Instances
             {
                 Interlocked.Exchange(ref registered, 1);
                 log?.Invoke($"[Unity/{endpointName}] Instance '{registration.InstanceId}' registered.");
+                Registered?.Invoke();
             }
             else
             {
@@ -77,6 +84,7 @@ namespace MMO.Unity.Connections.Instances
         {
             Interlocked.Exchange(ref registered, 0);
             log?.Invoke($"[Unity/{endpointName}] Disconnected.");
+            Disconnected?.Invoke();
         }
 
         private async Task HeartbeatLoopAsync(CancellationToken cancellationToken)

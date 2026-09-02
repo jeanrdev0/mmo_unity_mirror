@@ -77,7 +77,7 @@ public sealed class CharacterHandler(
 
         CharacterSelectRequestMessage request = PacketSerializer.DeserializeMessage<CharacterSelectRequestMessage>(packet);
         Character? character = await accounts.GetCharacterAsync(accountId, request.CharacterId).ConfigureAwait(false);
-        bool selected = character is not null && clients.TrySetCharacter(client.GatewayConnectionId, character.Id);
+        bool selected = character is not null && clients.TrySetCharacter(client.GatewayConnectionId, character.Id, character.Name);
         InstanceConnection? world = selected ? instances.GetAvailableWorld() : null;
         string? ticket = world is null || character is null ? null : tickets.Issue(
             client.GatewayConnectionId,

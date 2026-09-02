@@ -92,16 +92,26 @@ public sealed class InstanceRegistry
     }
 
     public InstanceConnection? GetAvailableWorld()
+        => GetAvailable(InstanceType.World);
+
+    public InstanceConnection? GetAvailable(InstanceType instanceType)
     {
         lock (syncRoot)
         {
             return byInstanceId.Values
-                .Where(instance => instance.InstanceType == InstanceType.World &&
+                .Where(instance => instance.InstanceType == instanceType &&
                                    instance.State == InstanceState.Ready &&
                                    instance.Players < instance.MaxPlayers)
                 .OrderBy(instance => instance.Players)
                 .FirstOrDefault();
         }
+    }
+
+    public InstanceConnection? GetByInstanceId(string instanceId)
+    {
+        if (string.IsNullOrWhiteSpace(instanceId)) return null;
+        lock (syncRoot)
+            return byInstanceId.GetValueOrDefault(instanceId.Trim());
     }
 
     private static bool IsValid(InstanceRegisterMessage message) =>
