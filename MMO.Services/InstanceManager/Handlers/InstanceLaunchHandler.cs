@@ -9,7 +9,7 @@ namespace MMO.InstanceManager.Handlers;
 public sealed class InstanceLaunchHandler(
     SocketClient masterClient,
     InstanceRegistry registry,
-    InstanceProcessLauncher launcher,
+    IInstanceLauncher launcher,
     CancellationToken shutdownToken)
 {
     private readonly SemaphoreSlim launchLock = new(1, 1);

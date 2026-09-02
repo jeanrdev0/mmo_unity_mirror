@@ -31,6 +31,7 @@ public class MMO_NetworkManager : NetworkManager
     [SerializeField] private string instanceId = "world-1";
     [SerializeField] private string advertisedHost = "127.0.0.1";
     [SerializeField] private ushort mirrorPort = 7777;
+    [SerializeField] private ushort advertisedPort;
 
     [Header("Dynamic Instance")]
     [SerializeField] private string managerHost = "127.0.0.1";
@@ -70,6 +71,8 @@ public class MMO_NetworkManager : NetworkManager
         if (NetworkManager.singleton != this) return;
 
         ReadCommandLineArguments();
+        if (advertisedPort == 0)
+            advertisedPort = mirrorPort;
         ConfigureRuntimeFrameRate();
         lifetimeCancellation = new CancellationTokenSource();
         if (StartupMode != RuntimeMode.Client) return;
@@ -153,7 +156,7 @@ public class MMO_NetworkManager : NetworkManager
         worldMaster = new WorldMasterConnection(
             instanceId,
             advertisedHost,
-            mirrorPort,
+            advertisedPort,
             maxConnections,
             () => NetworkServer.connections.Count,
             () => NetworkServer.active && SceneManager.GetActiveScene().name == "World"
@@ -179,7 +182,7 @@ public class MMO_NetworkManager : NetworkManager
             instanceId,
             instanceType,
             advertisedHost,
-            mirrorPort,
+            advertisedPort,
             maxConnections,
             () => NetworkServer.connections.Count,
             () => instanceShutdownRequested
@@ -419,6 +422,9 @@ public class MMO_NetworkManager : NetworkManager
             else if (string.Equals(arguments[index], "-mirrorPort", StringComparison.OrdinalIgnoreCase) &&
                      ushort.TryParse(arguments[++index], out ushort parsedMirrorPort))
                 mirrorPort = parsedMirrorPort;
+            else if (string.Equals(arguments[index], "-advertisedPort", StringComparison.OrdinalIgnoreCase) &&
+                     ushort.TryParse(arguments[++index], out ushort parsedAdvertisedPort))
+                advertisedPort = parsedAdvertisedPort;
             else if (string.Equals(arguments[index], "-managerHost", StringComparison.OrdinalIgnoreCase))
                 managerHost = arguments[++index];
             else if (string.Equals(arguments[index], "-managerPort", StringComparison.OrdinalIgnoreCase) &&

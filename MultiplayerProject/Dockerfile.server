@@ -1,0 +1,19 @@
+FROM ubuntu:24.04
+
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends \
+        ca-certificates \
+        libgcc-s1 \
+        libglib2.0-0 \
+        libnss3 \
+        libstdc++6 \
+        libunwind8 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /server
+COPY Builds/Linux/Server/ ./
+RUN chmod +x MultiplayerProjectServer.x86_64
+
+EXPOSE 7777/udp
+STOPSIGNAL SIGTERM
+ENTRYPOINT ["./MultiplayerProjectServer.x86_64"]

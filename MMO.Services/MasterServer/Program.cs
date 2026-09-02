@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using MMO.Core.Configuration;
 using MMO.Core.Networking;
 using MMO.MasterServer.Data;
 using MMO.MasterServer.Handlers;
@@ -12,12 +13,7 @@ DbContextOptions<MmoDbContext> databaseOptions = new DbContextOptionsBuilder<Mmo
 
 int port = GetPort("MMO_MASTER_PORT", 7000);
 using CancellationTokenSource shutdown = new();
-
-Console.CancelKeyPress += (_, eventArgs) =>
-{
-    eventArgs.Cancel = true;
-    shutdown.Cancel();
-};
+using ShutdownRegistration shutdownRegistration = new(shutdown);
 
 await DatabaseInitializer.InitializeAsync(databaseOptions, shutdown.Token);
 Console.WriteLine("[Master/Database] PostgreSQL connected and migrations applied.");

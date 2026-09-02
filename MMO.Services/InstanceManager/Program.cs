@@ -11,22 +11,28 @@ int instancePort = GetPort("MMO_INSTANCE_MANAGER_PORT", 9000);
 string serviceId = Environment.GetEnvironmentVariable("MMO_INSTANCE_MANAGER_SERVICE_ID") ?? "instance-manager";
 string managerHostForInstances = Environment.GetEnvironmentVariable("MMO_INSTANCE_MANAGER_ADVERTISED_HOST") ?? "127.0.0.1";
 using CancellationTokenSource shutdown = new();
-
-Console.CancelKeyPress += (_, eventArgs) =>
-{
-    eventArgs.Cancel = true;
-    shutdown.Cancel();
-};
+using ShutdownRegistration shutdownRegistration = new(shutdown);
 
 await using SocketServer server = new(instancePort);
 await using SocketClient masterClient = new();
 InstanceRegistry registry = new();
-await using InstanceProcessLauncher launcher = new(
-    registry,
-    masterHost,
-    masterPort,
-    managerHostForInstances,
-    instancePort);
+string launchMode = Environment.GetEnvironmentVariable("MMO_INSTANCE_LAUNCH_MODE") ?? "process";
+await using IInstanceLauncher launcher = string.Equals(launchMode, "docker", StringComparison.OrdinalIgnoreCase)
+    ? await DockerInstanceLauncher.CreateAsync(
+        registry,
+        masterHost,
+        masterPort,
+        managerHostForInstances,
+        instancePort,
+        shutdown.Token)
+    : new InstanceProcessLauncher(
+        registry,
+        masterHost,
+        masterPort,
+        managerHostForInstances,
+        instancePort);
+
+Console.WriteLine($"[InstanceManager] Instance launch mode: {launchMode}.");
 
 new InstanceConnectionHandler(server, registry).Register();
 new MasterConnectionHandler(masterClient, serviceId).Register();

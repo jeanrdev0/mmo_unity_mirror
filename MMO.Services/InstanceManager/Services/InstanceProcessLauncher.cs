@@ -5,7 +5,7 @@ using MMO.InstanceManager.Registry;
 
 namespace MMO.InstanceManager.Services;
 
-public sealed class InstanceProcessLauncher : IAsyncDisposable
+public sealed class InstanceProcessLauncher : IInstanceLauncher
 {
     private static readonly TimeSpan RegistrationTimeout = TimeSpan.FromSeconds(60);
     private readonly InstanceRegistry registry;
@@ -32,7 +32,7 @@ public sealed class InstanceProcessLauncher : IAsyncDisposable
         this.managerPort = managerPort;
         advertisedHost = Environment.GetEnvironmentVariable("MMO_INSTANCE_ADVERTISED_HOST") ?? "127.0.0.1";
         maxPlayers = GetInt("MMO_INSTANCE_MAX_PLAYERS", 5, 1, 1000);
-        nextPort = GetInt("MMO_INSTANCE_PORT_START", 7780, 1, ushort.MaxValue) - 1;
+        nextPort = GetInt("MMO_INSTANCE_PORT_START", 10000, 1, ushort.MaxValue) - 1;
     }
 
     public async Task<InstanceLaunchOutcome> LaunchAsync(

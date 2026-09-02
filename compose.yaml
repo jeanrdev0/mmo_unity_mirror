@@ -8,7 +8,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -18,6 +18,122 @@ services:
       retries: 10
       start_period: 10s
 
+  master:
+    image: mmo-master:dev
+    container_name: mmo-master
+    build:
+      context: ./MMO.Services
+      dockerfile: Dockerfile
+      args:
+        SERVICE_PROJECT: MasterServer
+    command: ["MasterServer.dll"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      MMO_MASTER_PORT: 7000
+      MMO_SEED_ADMIN_PASSWORD: ${MMO_SEED_ADMIN_PASSWORD:-admin}
+    ports:
+      - "127.0.0.1:${MMO_MASTER_PORT:-7000}:7000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    stop_grace_period: 15s
+
+  gateway:
+    image: mmo-gateway:dev
+    container_name: mmo-gateway
+    build:
+      context: ./MMO.Services
+      dockerfile: Dockerfile
+      args:
+        SERVICE_PROJECT: Gateway
+    command: ["Gateway.dll"]
+    restart: unless-stopped
+    environment:
+      MMO_MASTER_HOST: master
+      MMO_MASTER_PORT: 7000
+      MMO_GATEWAY_PORT: 8000
+      MMO_GATEWAY_MAX_CONNECTIONS: ${MMO_GATEWAY_MAX_CONNECTIONS:-10000}
+      MMO_GATEWAY_MAX_CONNECTIONS_PER_IP: ${MMO_GATEWAY_MAX_CONNECTIONS_PER_IP:-10}
+      MMO_GATEWAY_PACKETS_PER_SECOND: ${MMO_GATEWAY_PACKETS_PER_SECOND:-10}
+      MMO_GATEWAY_BYTES_PER_SECOND: ${MMO_GATEWAY_BYTES_PER_SECOND:-262144}
+    ports:
+      - "${MMO_GATEWAY_PORT:-8000}:8000"
+    depends_on:
+      - master
+    stop_grace_period: 15s
+
+  instance-manager:
+    image: mmo-instance-manager:dev
+    container_name: mmo-instance-manager
+    build:
+      context: ./MMO.Services
+      dockerfile: Dockerfile
+      args:
+        SERVICE_PROJECT: InstanceManager
+    command: ["InstanceManager.dll"]
+    restart: unless-stopped
+    environment:
+      MMO_MASTER_HOST: master
+      MMO_MASTER_PORT: 7000
+      MMO_INSTANCE_MANAGER_PORT: 9000
+      MMO_INSTANCE_MANAGER_ADVERTISED_HOST: instance-manager
+      MMO_INSTANCE_LAUNCH_MODE: docker
+      MMO_DOCKER_ENDPOINT: unix:///var/run/docker.sock
+      MMO_DOCKER_INSTANCE_IMAGE: ${MMO_DOCKER_INSTANCE_IMAGE:-mmo-unity-server:dev}
+      MMO_DOCKER_NETWORK: mmorpg_default
+      MMO_DOCKER_INSTANCE_PORT: 7777
+      MMO_INSTANCE_ADVERTISED_HOST: ${MMO_PUBLIC_HOST:-127.0.0.1}
+      MMO_INSTANCE_PORT_START: ${MMO_INSTANCE_PORT_START:-10000}
+      MMO_INSTANCE_PORT_END: ${MMO_INSTANCE_PORT_END:-12000}
+      MMO_INSTANCE_MAX_PLAYERS: ${MMO_INSTANCE_MAX_PLAYERS:-5}
+    ports:
+      - "127.0.0.1:${MMO_INSTANCE_MANAGER_PORT:-9000}:9000"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      - master
+    stop_grace_period: 20s
+
+  world:
+    image: mmo-unity-server:dev
+    container_name: mmo-world
+    build:
+      context: ./MultiplayerProject
+      dockerfile: Dockerfile.server
+    command:
+      - -batchmode
+      - -nographics
+      - -logFile
+      - "-"
+      - -mode
+      - world
+      - -masterHost
+      - master
+      - -masterPort
+      - "7000"
+      - -instanceId
+      - ${MMO_WORLD_INSTANCE_ID:-world-1}
+      - -advertisedHost
+      - ${MMO_PUBLIC_HOST:-127.0.0.1}
+      - -mirrorPort
+      - "7777"
+      - -advertisedPort
+      - "${MMO_WORLD_PORT:-7777}"
+    restart: unless-stopped
+    ports:
+      - "${MMO_WORLD_PORT:-7777}:7777/udp"
+    depends_on:
+      - master
+    stop_grace_period: 20s
+
+networks:
+  default:
+    name: mmorpg_default
+
 volumes:
   postgres_data:
-

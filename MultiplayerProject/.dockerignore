@@ -1,0 +1,6 @@
+*
+!Dockerfile.server
+!Builds/
+!Builds/Linux/
+!Builds/Linux/Server/
+!Builds/Linux/Server/**

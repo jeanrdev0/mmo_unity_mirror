@@ -1,3 +1,4 @@
+using MMO.Core.Configuration;
 using MMO.Core.Networking;
 using MMO.Gateway.Handlers;
 using MMO.Gateway.Registry;
@@ -15,12 +16,7 @@ GatewayRateLimitOptions rateLimits = new()
     MaxBytesPerSecond = GetPositiveInt("MMO_GATEWAY_BYTES_PER_SECOND", 256 * 1024)
 };
 using CancellationTokenSource shutdown = new();
-
-Console.CancelKeyPress += (_, eventArgs) =>
-{
-    eventArgs.Cancel = true;
-    shutdown.Cancel();
-};
+using ShutdownRegistration shutdownRegistration = new(shutdown);
 
 await using SocketServer server = new(gatewayPort);
 await using SocketClient masterClient = new();
