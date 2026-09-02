@@ -79,6 +79,9 @@ public sealed class PlayerMovement : Movement
     [SyncVar(hook = nameof(OnAuthoritativeFlyingChanged))]
     bool authoritativeFlying;
 
+    [SyncVar(hook = nameof(OnTravelLockedChanged))]
+    bool travelLocked;
+
     CharacterController characterController;
     NetworkTransformBase networkTransform;
     InputAction moveAction;
@@ -304,7 +307,7 @@ public sealed class PlayerMovement : Movement
     {
         // UpdatePointAndClickInput(); // Point-and-click disabled.
 
-        bool inputBlocked = InputBlocked || IsTypingInUi();
+        bool inputBlocked = InputBlocked || travelLocked || IsTypingInUi();
         Vector2 moveInput = inputBlocked ? Vector2.zero : ReadMoveInput();
         bool hasManualInput = moveInput.sqrMagnitude > 0.0001f;
 
@@ -363,6 +366,9 @@ public sealed class PlayerMovement : Movement
         bool descendHeld,
         uint sequence)
     {
+        if (travelLocked)
+            return;
+
         double now = NetworkTime.time;
         if (now < nextAcceptedInputTime || !IsFinite(desiredDirection) || !IsFinite(facingDirection))
             return;
@@ -374,6 +380,9 @@ public sealed class PlayerMovement : Movement
     [Command]
     void CmdRequestJump(uint sequence)
     {
+        if (travelLocked)
+            return;
+
         double now = NetworkTime.time;
         if (now < nextAcceptedJumpTime)
             return;
@@ -405,6 +414,15 @@ public sealed class PlayerMovement : Movement
     [Server]
     void UpdateServerSimulation(float deltaTime)
     {
+        if (travelLocked)
+        {
+            serverDesiredDirection = Vector3.zero;
+            serverJumpHeld = false;
+            serverDescendHeld = false;
+            serverJumpQueued = false;
+            CancelServerPath();
+        }
+
         if (NetworkTime.time - lastServerInputTime > serverInputTimeout)
         {
             serverDesiredDirection = Vector3.zero;
@@ -596,6 +614,9 @@ public sealed class PlayerMovement : Movement
     [Server]
     public override bool ServerMoveTo(Vector3 destination)
     {
+        if (travelLocked)
+            return false;
+
         if (!TryCalculateServerPath(destination, false, out Vector3 validDestination))
             return false;
 
@@ -618,6 +639,17 @@ public sealed class PlayerMovement : Movement
 
         if (connectionToClient != null)
             TargetStopMovement();
+    }
+
+    [Server]
+    public void ServerSetTravelLocked(bool locked)
+    {
+        if (travelLocked == locked)
+            return;
+
+        travelLocked = locked;
+        if (locked)
+            ServerStop();
     }
 
     [Server]
@@ -767,6 +799,7 @@ public sealed class PlayerMovement : Movement
         if (serverPathCancelable)
             CancelServerPath();
     }
+
     */
 
     bool TrySetLocalWorldDestination(Vector3 destination)
@@ -1031,6 +1064,19 @@ public sealed class PlayerMovement : Movement
     {
         if (!flying && verticalVelocity > 0f)
             verticalVelocity = 0f;
+    }
+
+    void OnTravelLockedChanged(bool _, bool locked)
+    {
+        if (!locked || !isLocalPlayer)
+            return;
+
+        CancelLocalPath(false);
+        localDesiredDirection = Vector3.zero;
+        localJumpHeld = false;
+        localDescendHeld = false;
+        planarVelocity = Vector3.zero;
+        predictionCorrection = Vector3.zero;
     }
 
     bool IsTypingInUi()

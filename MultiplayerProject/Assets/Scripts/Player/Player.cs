@@ -22,6 +22,7 @@ public class Player : Entity
     public override void OnStartLocalPlayer()
     {
         LocalPlayer = this;
+        MMO_NetworkManager.singleton?.CompleteInstanceTravel();
     }
 
     public override void OnStopLocalPlayer()
@@ -45,6 +46,8 @@ public class Player : Entity
             return;
 
         travelPending = true;
+        GetComponent<PlayerMovement>()?.ServerSetTravelLocked(true);
+        TargetTravelStarted(connectionToClient);
         _ = RequestTravelAsync(destinationType);
     }
 
@@ -62,8 +65,7 @@ public class Player : Entity
 
             if (!result.Success)
             {
-                travelPending = false;
-                TargetTravelFailed(connectionToClient, result.Error ?? "Could not enter the destination.");
+                CancelTravel(result.Error ?? "Could not enter the destination.");
                 return;
             }
 
@@ -80,17 +82,32 @@ public class Player : Entity
             if (this == null)
                 return;
 
-            travelPending = false;
             Debug.LogException(exception);
             if (connectionToClient != null)
-                TargetTravelFailed(connectionToClient, "Could not enter the destination.");
+                CancelTravel("Could not enter the destination.");
         }
+    }
+
+    [Server]
+    private void CancelTravel(string error)
+    {
+        travelPending = false;
+        GetComponent<PlayerMovement>()?.ServerSetTravelLocked(false);
+        if (connectionToClient != null)
+            TargetTravelFailed(connectionToClient, error);
+    }
+
+    [TargetRpc]
+    private void TargetTravelStarted(NetworkConnectionToClient _)
+    {
+        MMO_NetworkManager.singleton?.BeginInstanceTravelLoading();
     }
 
     [TargetRpc]
     private void TargetTravelFailed(NetworkConnectionToClient _, string error)
     {
         Debug.LogWarning($"Instance travel failed: {error}");
+        MMO_NetworkManager.singleton?.FailInstanceTravel(error);
     }
 
     [TargetRpc]

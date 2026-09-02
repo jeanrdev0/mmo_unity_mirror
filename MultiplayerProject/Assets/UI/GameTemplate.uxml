@@ -5,5 +5,17 @@
     xmlns:uie="UnityEditor.UIElements"
     xsi:noNamespaceSchemaLocation="../UIElementsSchema/UIElements.xsd"
 >
+    <Style src="GameTemplate.uss" />
+    <ui:VisualElement name="game-root" class="game-root">
+        <ui:VisualElement name="travel-overlay" class="travel-overlay">
+            <ui:VisualElement name="travel-loading" class="travel-loading">
+                <ui:Label text="Loading" class="travel-loading-text" />
+            </ui:VisualElement>
 
+            <ui:VisualElement name="travel-error" class="travel-error">
+                <ui:Label name="travel-error-message" class="travel-error-message" />
+                <ui:Button name="travel-error-button" text="OK" class="travel-error-button" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
 </ui:UXML>

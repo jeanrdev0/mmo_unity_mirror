@@ -11,6 +11,7 @@ using MMO.Unity.Connections.Master;
 using MMO.Unity.Core.Protocol;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UIElements;
 
 public class MMO_NetworkManager : NetworkManager
 {
@@ -47,6 +48,15 @@ public class MMO_NetworkManager : NetworkManager
     private double instanceEmptySince = -1d;
     private double instanceManagerUnavailableSince = -1d;
     private bool instanceShutdownRequested;
+    private bool instanceTravelActive;
+    private bool suppressTravelDisconnect;
+    private PanelRenderer gamePanelRenderer;
+    private VisualElement travelOverlay;
+    private VisualElement travelLoading;
+    private VisualElement travelError;
+    private Label travelErrorMessage;
+    private Button travelErrorButton;
+    private string pendingTravelError;
 
     public new static MMO_NetworkManager singleton => NetworkManager.singleton as MMO_NetworkManager;
     public bool IsGatewayConnected => gateway != null && gateway.IsConnected;
@@ -77,6 +87,8 @@ public class MMO_NetworkManager : NetworkManager
         ConfigureRuntimeFrameRate();
         lifetimeCancellation = new CancellationTokenSource();
         if (StartupMode != RuntimeMode.Client) return;
+
+        SceneManager.sceneLoaded += OnClientSceneLoaded;
 
         gateway = new GatewayConnection(message => Enqueue(() => Debug.Log(message)));
         gateway.LoginResult += result => Enqueue(() => HandleLoginResult(result));
@@ -316,16 +328,51 @@ public class MMO_NetworkManager : NetworkManager
             string.IsNullOrWhiteSpace(result.SceneName))
         {
             Debug.LogError($"Invalid instance travel result: {result.Error}");
+            FailInstanceTravel(result.Error);
             return;
         }
 
         _ = ChangeInstanceAsync(result);
     }
 
+    public void BeginInstanceTravelLoading()
+    {
+        if (StartupMode != RuntimeMode.Client)
+            return;
+
+        instanceTravelActive = true;
+        pendingTravelError = null;
+        ApplyTravelViewState();
+    }
+
+    public void FailInstanceTravel(string error)
+    {
+        if (StartupMode != RuntimeMode.Client)
+            return;
+
+        instanceTravelActive = false;
+        pendingTravelError = string.IsNullOrWhiteSpace(error)
+            ? "Could not enter the destination."
+            : error;
+        ApplyTravelViewState();
+    }
+
+    public void CompleteInstanceTravel()
+    {
+        if (!instanceTravelActive)
+            return;
+
+        instanceTravelActive = false;
+        suppressTravelDisconnect = false;
+        pendingTravelError = null;
+        ApplyTravelViewState();
+    }
+
     private async Task ChangeInstanceAsync(InstanceTravelResultMessage result)
     {
         if (NetworkClient.active)
         {
+            suppressTravelDisconnect = true;
             StopClient();
             while (NetworkClient.active) await Task.Yield();
         }
@@ -335,6 +382,22 @@ public class MMO_NetworkManager : NetworkManager
         if (transport is PortTransport portTransport) portTransport.Port = (ushort)result.ServerPort;
         ((MMO_Authenticator)authenticator).SetTicket(result.Ticket);
         StartClient();
+    }
+
+    public override void OnClientDisconnect()
+    {
+        base.OnClientDisconnect();
+
+        if (!instanceTravelActive)
+            return;
+
+        if (suppressTravelDisconnect)
+        {
+            suppressTravelDisconnect = false;
+            return;
+        }
+
+        FailInstanceTravel("Could not connect to the destination server. Please restart the game and try again.");
     }
 
     public Task<bool> LoginAsync(string username, string password) =>
@@ -448,6 +511,84 @@ public class MMO_NetworkManager : NetworkManager
 
     private void Enqueue(Action action) => mainThreadActions.Enqueue(action);
 
+    private void OnClientSceneLoaded(Scene scene, LoadSceneMode _)
+    {
+        if (scene.name != "World" && scene.name != "Dungeon")
+            return;
+
+        BindGamePanelRenderer();
+    }
+
+    private void BindGamePanelRenderer()
+    {
+        PanelRenderer renderer = FindAnyObjectByType<PanelRenderer>();
+        if (renderer == gamePanelRenderer)
+            return;
+
+        UnbindGamePanelRenderer();
+        gamePanelRenderer = renderer;
+        if (gamePanelRenderer != null)
+            gamePanelRenderer.RegisterUIReloadCallback(OnGameUiReloaded);
+    }
+
+    private void OnGameUiReloaded(PanelRenderer _, VisualElement rootElement)
+    {
+        if (travelErrorButton != null)
+            travelErrorButton.clicked -= DismissTravelError;
+
+        travelOverlay = rootElement.Q<VisualElement>("travel-overlay");
+        travelLoading = rootElement.Q<VisualElement>("travel-loading");
+        travelError = rootElement.Q<VisualElement>("travel-error");
+        travelErrorMessage = rootElement.Q<Label>("travel-error-message");
+        travelErrorButton = rootElement.Q<Button>("travel-error-button");
+
+        if (travelOverlay == null || travelLoading == null || travelError == null ||
+            travelErrorMessage == null || travelErrorButton == null)
+        {
+            Debug.LogError("GameTemplate.uxml does not contain all travel UI elements.");
+            return;
+        }
+
+        travelErrorButton.clicked += DismissTravelError;
+        ApplyTravelViewState();
+    }
+
+    private void ApplyTravelViewState()
+    {
+        if (travelOverlay == null || travelLoading == null || travelError == null)
+            return;
+
+        bool hasError = !string.IsNullOrWhiteSpace(pendingTravelError);
+        travelOverlay.style.display = instanceTravelActive || hasError
+            ? DisplayStyle.Flex
+            : DisplayStyle.None;
+        travelLoading.style.display = instanceTravelActive ? DisplayStyle.Flex : DisplayStyle.None;
+        travelError.style.display = hasError ? DisplayStyle.Flex : DisplayStyle.None;
+        if (hasError && travelErrorMessage != null)
+            travelErrorMessage.text = pendingTravelError;
+    }
+
+    private void DismissTravelError()
+    {
+        pendingTravelError = null;
+        ApplyTravelViewState();
+    }
+
+    private void UnbindGamePanelRenderer()
+    {
+        if (travelErrorButton != null)
+            travelErrorButton.clicked -= DismissTravelError;
+        if (gamePanelRenderer != null)
+            gamePanelRenderer.UnregisterUIReloadCallback(OnGameUiReloaded);
+
+        gamePanelRenderer = null;
+        travelOverlay = null;
+        travelLoading = null;
+        travelError = null;
+        travelErrorMessage = null;
+        travelErrorButton = null;
+    }
+
     public override void OnServerAddPlayer(NetworkConnectionToClient connection)
     {
         if (connection.identity != null)
@@ -474,6 +615,8 @@ public class MMO_NetworkManager : NetworkManager
     {
         if (NetworkManager.singleton == this)
         {
+            SceneManager.sceneLoaded -= OnClientSceneLoaded;
+            UnbindGamePanelRenderer();
             lifetimeCancellation?.Cancel();
             gateway?.Dispose();
             worldMaster?.Dispose();
