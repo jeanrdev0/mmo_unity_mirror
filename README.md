@@ -1,5 +1,11 @@
 # MMORPG
 
+## Portal de contas
+
+O projeto separado [`MMO.Web`](MMO.Web/README.md) contém a API pública em Java
+25/Spring Boot e o site em Vue 3. Ele oferece cadastro, login web e alteração de
+senha usando a mesma tabela de contas do Master.
+
 ## Ambiente Docker
 
 O Docker Compose executa PostgreSQL, Master, Gateway, InstanceManager e World.

@@ -3,3 +3,10 @@
 .env.*
 !.env.example
 
+# Java / Maven
+target/
+
+# Node / Vue
+node_modules/
+dist/
+.vite/

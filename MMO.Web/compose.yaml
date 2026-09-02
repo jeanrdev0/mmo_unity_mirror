@@ -1,0 +1,42 @@
+services:
+  api:
+    image: mmo-account-api:dev
+    container_name: mmo-account-api
+    build:
+      context: ./api
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      MMO_WEB_COOKIE_SECURE: ${MMO_WEB_COOKIE_SECURE:-false}
+    ports:
+      - "127.0.0.1:${MMO_WEB_API_PORT:-8080}:8080"
+    networks:
+      - mmo
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  web:
+    image: mmo-web:dev
+    container_name: mmo-web
+    build:
+      context: ./web
+    restart: unless-stopped
+    ports:
+      - "${MMO_WEB_PORT:-8088}:80"
+    networks:
+      - mmo
+    depends_on:
+      api:
+        condition: service_healthy
+
+networks:
+  mmo:
+    external: true
+    name: mmorpg_default
